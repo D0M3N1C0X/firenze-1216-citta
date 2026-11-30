@@ -36,7 +36,9 @@
      posa, dice (solo il movimento delle labbra e del corpo: «parla»),
      oggetto: { cosa, da: chi, a: chi | [a, d], vola: true },
      sangue: { su: chi, dove: 'braccio' | 'terra' }, suono, buio (il
-     notaio esce o torna: dissolvenza), sparisce.
+     notaio esce o torna: dissolvenza), sparisce, volto: 'rabbia' |
+     'paura' | 'dolore' | 'gioia' | 'calmo' (lo stato d'animo sul volto,
+     anche tra gli attori all'inizio; 26 novembre 2026).
    - adattamento: che cosa l'app mostra di diverso dal copione, quando è
      diverso da quello che dice la città nel browser (scene.js).
    - sangue: true se nella scena c'è sangue (senza sangue: non si mostra,
@@ -118,18 +120,18 @@ export const REGIA = {
       fa: [
         { dopo: 0.5, chi: 'giullare', va: { qui: [-11.2, -13.4] } },
         { dopo: 2.5, chi: 'giullare', oggetto: { cosa: 'tagliere', da: 'uberto-infangati', a: 'giullare' } },
-        { dopo: 3, chi: 'giullare', va: { qui: [-5, -12] }, gesto: 'ride' },
-        { dopo: 5.5, chi: 'oddo-arrighi', posa: 'fermo', gesto: 'discute', guarda: 'uberto-infangati' },
-        { dopo: 9, chi: 'uberto-infangati', posa: 'fermo', gesto: 'discute', guarda: 'oddo-arrighi' },
+        { dopo: 3, chi: 'giullare', va: { qui: [-5, -12] }, gesto: 'ride', volto: 'gioia' },
+        { dopo: 5.5, chi: 'oddo-arrighi', posa: 'fermo', gesto: 'discute', guarda: 'uberto-infangati', volto: 'rabbia' },
+        { dopo: 9, chi: 'uberto-infangati', posa: 'fermo', gesto: 'discute', guarda: 'oddo-arrighi', volto: 'rabbia' },
         { dopo: 12.5, chi: 'oddo-arrighi', gesto: 'getta', oggetto: { cosa: 'tagliere', da: 'oddo-arrighi', a: 'uberto-infangati', vola: true } },
-        { dopo: 13.6, chi: 'uberto-infangati', gesto: 'resiste' }
+        { dopo: 13.6, chi: 'uberto-infangati', gesto: 'resiste', volto: 'paura' }
       ]
     }]
   },
   I2b: {
     attori: [
-      { chi: 'oddo-arrighi', qui: [-1.6, -12.3], guarda: 'uberto-infangati' },
-      { chi: 'uberto-infangati', qui: [-11.4, -13.2], guarda: 'oddo-arrighi' }
+      { chi: 'oddo-arrighi', qui: [-1.6, -12.3], guarda: 'uberto-infangati', volto: 'rabbia' },
+      { chi: 'uberto-infangati', qui: [-11.4, -13.2], guarda: 'oddo-arrighi', volto: 'rabbia' }
     ],
     folla: [
       // «c'è troppa gente in piedi»: tra te e Uberto
@@ -160,9 +162,9 @@ export const REGIA = {
       fa: [
         { dopo: 0.5, chi: 'giullare', va: { qui: [-11.2, -13.4] } },
         { dopo: 2.5, chi: 'giullare', oggetto: { cosa: 'tagliere', da: 'uberto-infangati', a: 'giullare' } },
-        { dopo: 3, chi: 'giullare', va: { qui: [-6, -11.5] }, gesto: 'ride' },
+        { dopo: 3, chi: 'giullare', va: { qui: [-6, -11.5] }, gesto: 'ride', volto: 'gioia' },
         { dopo: 3.5, chi: 'servitore', dice: true },
-        { dopo: 11, chi: 'oddo-arrighi', posa: 'fermo', gesto: 'getta', oggetto: { cosa: 'tagliere', da: 'oddo-arrighi', a: 'uberto-infangati', vola: true } }
+        { dopo: 11, chi: 'oddo-arrighi', posa: 'fermo', volto: 'rabbia', gesto: 'getta', oggetto: { cosa: 'tagliere', da: 'oddo-arrighi', a: 'uberto-infangati', vola: true } }
       ]
     }]
   },
@@ -183,10 +185,10 @@ export const REGIA = {
       { fa: [
         { dopo: 0, sposta: [-6, -8.6, -6.5, -12.2] },
         { dopo: 0, compare: ['oddo-arrighi', 'buondelmonte', 'uberto-infangati', 'cavaliere#1', 'folla'], via: ['servitore'] },
-        { dopo: 0, chi: 'oddo-arrighi', gesto: 'piange', sangue: { su: 'oddo-arrighi', dove: 'braccio' } },
+        { dopo: 0, chi: 'oddo-arrighi', gesto: 'piange', volto: 'dolore', sangue: { su: 'oddo-arrighi', dove: 'braccio' } },
         { dopo: 0.5, luce: true }
       ] },
-      { voci: ['uberto', 'fifanti'], fa: [{ dopo: 3, chi: 'uberto-infangati', dice: true }, { dopo: 9, chi: 'cavaliere#1', dice: true }] },
+      { voci: ['uberto', 'fifanti'], fa: [{ dopo: 3, chi: 'uberto-infangati', dice: true, volto: 'rabbia' }, { dopo: 9, chi: 'cavaliere#1', dice: true, volto: 'rabbia' }] },
       {}
     ]
   },
@@ -196,7 +198,7 @@ export const REGIA = {
     attori: [{ chi: 'cilia', a: [1.3, 0.4], guarda: 'te' }],
     battute: [
       { voci: ['cilia'], fa: [{ dopo: 1, chi: 'cilia', gesto: 'ascolta' }, { dopo: 6, chi: 'cilia', dice: true }] },
-      { voci: ['gualdrada'], fa: [{ dopo: 1, chi: 'cilia', gesto: 'discute' }] }
+      { voci: ['gualdrada'], fa: [{ dopo: 1, chi: 'cilia', gesto: 'discute', volto: 'paura' }] }
     ]
   },
   II3: {
@@ -217,10 +219,10 @@ export const REGIA = {
       { fa: [
         { dopo: 0, chi: 'buondelmonte', va: [12, 0.5] },
         { dopo: 5.5, chi: 'buondelmonte', posa: 'fermo', smonta: true, va: [13.6, 1.4], guarda: 'figlia-donati' },
-        { dopo: 9, chi: 'buondelmonte', gesto: 'inchino' },
-        { dopo: 9.5, chi: 'gualdrada-donati', gesto: 'stretta_di_mano' }
+        { dopo: 9, chi: 'buondelmonte', gesto: 'inchino', volto: 'gioia' },
+        { dopo: 9.5, chi: 'gualdrada-donati', gesto: 'stretta_di_mano', volto: 'gioia' }
       ] },
-      { fa: [{ dopo: 0, chi: 'figlia-amidei', posa: 'triste', guarda: 'te' }, { dopo: 1, chi: 'lambertuccio-amidei', gesto: 'discute', guarda: 'oddo-arrighi' }] },
+      { fa: [{ dopo: 0, chi: 'figlia-amidei', posa: 'triste', guarda: 'te', volto: 'dolore' }, { dopo: 1, chi: 'lambertuccio-amidei', gesto: 'discute', guarda: 'oddo-arrighi', volto: 'rabbia' }, { dopo: 1.5, chi: 'oddo-arrighi', volto: 'rabbia' }] },
       {}, {}
     ]
   },
@@ -240,7 +242,7 @@ export const REGIA = {
   III3b: {
     ora: 18.2,
     attori: [{ chi: 'uberto-infangati', a: [9, 0], guarda: 'te' }],
-    battute: [{ voci: ['uberto'], fa: [{ dopo: 0, chi: 'uberto-infangati', va: [1.4, 0.3] }, { dopo: 3, chi: 'uberto-infangati', gesto: 'ride' }] }]
+    battute: [{ voci: ['uberto'], fa: [{ dopo: 0, chi: 'uberto-infangati', va: [1.4, 0.3] }, { dopo: 3, chi: 'uberto-infangati', gesto: 'ride', volto: 'gioia' }] }]
   },
   III3c: { battute: [{}] },
   IV1: {
@@ -262,8 +264,8 @@ export const REGIA = {
   },
   IV2b: {
     attori: [
-      { chi: 'schiatta-uberti', a: [7, 0], guarda: 'te', porta: 'mazza' },
-      { chi: 'mosca-lamberti', a: [8, -1.5], guarda: [8, 2] },
+      { chi: 'schiatta-uberti', a: [7, 0], guarda: 'te', porta: 'mazza', volto: 'rabbia' },
+      { chi: 'mosca-lamberti', a: [8, -1.5], guarda: [8, 2], volto: 'rabbia' },
       { chi: 'oddo-arrighi', a: [9, 1.2], guarda: [8, -1] },
       { chi: 'lambertuccio-amidei', a: [10, -0.5], guarda: [8, 0] },
       { chi: 'cavaliere#1', a: [6.5, 2], guarda: 'te', porta: 'bastone' },
@@ -290,7 +292,7 @@ export const REGIA = {
       fa: [
         { dopo: 0, suono: 'canto' }, { dopo: 3, suono: 'rumore' },
         { dopo: 6, compare: ['popolano#1'] }, { dopo: 6, chi: 'popolano#1', va: [3, 0], corre: true },
-        { dopo: 9, chi: 'popolano#1', gesto: 'indica' },
+        { dopo: 9, chi: 'popolano#1', gesto: 'indica', volto: 'paura' },
         { dopo: 11, folla: 'esce', a: [-30, 0] }
       ]
     }]
@@ -299,9 +301,9 @@ export const REGIA = {
     sangue: true,
     attori: [
       { chi: 'buondelmonte', a: [8, 0], guarda: [8, 4], posa: 'a terra' },
-      { chi: 'popolana#1', a: [7.2, -1], guarda: 'buondelmonte', posa: 'si_inginocchia' },
-      { chi: 'mercante#1', a: [2, -1], guarda: 'te' },
-      { chi: 'popolano#2', a: [2, 1.2], guarda: 'te' }
+      { chi: 'popolana#1', a: [7.2, -1], guarda: 'buondelmonte', posa: 'si_inginocchia', volto: 'dolore' },
+      { chi: 'mercante#1', a: [2, -1], guarda: 'te', volto: 'paura' },
+      { chi: 'popolano#2', a: [2, 1.2], guarda: 'te', volto: 'paura' }
     ],
     folla: [{ ruoli: ['popolano', 'popolana', 'mercante', 'mercantessa', 'cavaliere', 'ragazzo'], n: 30, intorno: 'buondelmonte', raggio: 3.5, posa: 'guarda', fuori: [4.6, 0] }],
     battute: [
@@ -313,7 +315,7 @@ export const REGIA = {
     sangue: false,
     attori: [
       { chi: 'buondelmonte', a: [10, -6], guarda: [10, 20], posa: 'bara' },
-      { chi: 'figlia-donati', a: [10, -6.6], guarda: [10, 20], posa: 'seduto' },
+      { chi: 'figlia-donati', a: [10, -6.6], guarda: [10, 20], posa: 'seduto', volto: 'dolore' },
       { chi: 'sagrestano', a: [2, 1], guarda: 'te', nascosto: true, porta: 'registro' }
     ],
     folla: [{ ruoli: ['popolano', 'popolana', 'mercante', 'cavaliere', 'nobildonna', 'chierico'], n: 30, centro: [10, -6], raggio: 4, posa: 'lento', segue: 'buondelmonte' }],

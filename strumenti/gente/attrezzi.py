@@ -108,6 +108,30 @@ def sgabello(R, P):      # tre gambe e un sedile tondo, alto mezzo metro: l'orig
         V.tubo(P, [(math.cos(a) * 0.1, math.sin(a) * 0.1, -0.04), (math.cos(a) * 0.2, math.sin(a) * 0.2, -0.5)], [0.02, 0.016], LEGNO, R, n=5)
 
 
+# --- le cose che porta chi passa (26 novembre 2026), secondo il mestiere (Passanti.cs)
+def fascina(R, P):       # un fascio di legna legato, appeso alla mano per la corda: i rami di traverso, sotto la mano
+    for k in range(9):
+        y, z = R.uniform(-0.05, 0.05), -0.16 + R.uniform(-0.04, 0.04)
+        V.tubo(P, [(-0.42 + R.uniform(-0.05, 0.03), y, z), (0.42 + R.uniform(-0.03, 0.06), y + R.uniform(-0.02, 0.02), z + R.uniform(-0.02, 0.02))],
+               [0.014, 0.01], (0.4 + R.uniform(-0.06, 0.04), 0.31, 0.22), R, n=5, nodoso=0.15)
+    for x in (-0.22, 0.22):
+        V.tubo(P, [(x, 0, -0.1), (x * 0.3, 0, 0.0)], [0.006, 0.006], TELA, R, n=4)
+
+
+def libro(R, P):         # un libro chiuso, coperta di cuoio e fermagli, posato sul palmo
+    cassa(P, -0.09, 0.09, -0.12, 0.12, 0.0, 0.05, (0.86, 0.8, 0.66), R)
+    cassa(P, -0.1, 0.1, -0.13, 0.13, 0.0, 0.006, (0.34, 0.2, 0.13), R)
+    cassa(P, -0.1, 0.1, -0.13, 0.13, 0.044, 0.05, (0.34, 0.2, 0.13), R)
+    cassa(P, -0.1, -0.09, -0.13, 0.13, 0.0, 0.05, (0.3, 0.18, 0.12), R)
+    for y in (-0.06, 0.06): cassa(P, 0.09, 0.11, y - 0.012, y + 0.012, 0.01, 0.04, (0.7, 0.6, 0.3), R)
+
+
+def rotolo(R, P):        # una pezza di panno arrotolata (l'Arte della lana), posata sul palmo e contro il braccio
+    col = R.choice([(0.55, 0.12, 0.1), (0.2, 0.28, 0.45), (0.36, 0.42, 0.24), (0.7, 0.62, 0.46)])
+    V.tubo(P, [(0, -0.3, 0.07), (0, 0.3, 0.07)], [0.07, 0.07], col, R, n=10, nodoso=0.0)
+    for y in (-0.31, 0.31): V.tubo(P, [(0, y, 0.07), (0, y * 1.02, 0.07)], [0.04, 0.04], (0.4, 0.33, 0.24), R, n=8)
+
+
 # --- gli oggetti del racconto (regia.js, scene recitate del 17 novembre 2026)
 def tagliere(R, P):      # il tagliere di legno con la carne sopra (I2): lo si tiene in mano, piatto
     cassa(P, -0.2, 0.2, -0.14, 0.14, -0.012, 0.012, LEGNO, R)
@@ -169,10 +193,14 @@ ATTREZZI = {
     'mazza': (mazza, 'destra', ['fermo', 'attesa', 'cammina'], 'impugnata'),
     'registro': (registro, 'due mani', ['fermo', 'indica'], 'aperto sulle mani'),
     'bara': (bara, '', ['lento'], 'a spalla di quattro uomini'),
+    'fascina': (fascina, 'destra', ['cammina', 'cammina_lento'], 'appesa alla mano per la corda'),
+    'libro': (libro, 'sinistra', ['cammina', 'cammina_lento', 'passeggia'], 'sul palmo'),
+    'rotolo': (rotolo, 'sinistra', ['cammina', 'passeggia'], 'sul palmo, contro il braccio'),
 }
 PRESA = {'sega': 'impugnato', 'martello': 'impugnato', 'zappa': 'due mani', 'scure': 'due mani', 'scopa': 'due mani', 'cesta': 'appeso', 'secchio': 'appeso',
          'sacco': 'appeso', 'brocca': 'impugnato', 'ciotola': 'palmo', 'bastone': 'verticale', 'sgabello': 'sedile',
-         'tagliere': 'palmo', 'coltello': 'impugnato', 'mazza': 'impugnato', 'registro': 'palmo', 'bara': 'a spalla'}
+         'tagliere': 'palmo', 'coltello': 'impugnato', 'mazza': 'impugnato', 'registro': 'palmo', 'bara': 'a spalla',
+         'fascina': 'appeso', 'libro': 'palmo', 'rotolo': 'palmo'}
 # dove sta la parte che lavora rispetto all'origine: +1 in cima (zappa, scure), -1 in fondo (scopa)
 TESTA = {'zappa': 1, 'scure': 1, 'scopa': -1}
 

@@ -141,11 +141,18 @@ for ruolo, spec in IN_PIU:
         VARIANTI.append({'n': i, 'ruolo': ruolo, 'sesso': spec['sesso'], 'eta': round(r.uniform(*spec['eta']), 3),
                          'ceto': spec['ceto'], 'seme': 7919 + i * 53})
 if os.environ.get('PERSONAGGI'):
-    USCITA = os.path.abspath(os.path.join(QUI, '..', '..', '..', 'unity', 'Firenze1216', 'Assets', 'Modelli', 'Gente', 'personaggi'))
+    USCITA = os.environ.get('USCITA_PROVA') or os.path.abspath(os.path.join(QUI, '..', '..', '..', 'unity', 'Firenze1216', 'Assets', 'Modelli', 'Gente', 'personaggi'))
     VARIANTI = [{'n': i, 'ruolo': ruolo, 'nome': nome, 'sesso': dict(RUOLI)[ruolo]['sesso'], 'eta': eta, 'ceto': dict(RUOLI)[ruolo]['ceto'], 'seme': 4000 + i * 97, 'forza': forza}
                 for i, (nome, ruolo, eta, forza) in enumerate(PERSONAGGI)]
 SPEC = dict(RUOLI)
 SPEC.update(dict(IN_PIU[len(RUOLI):]))
+# i copricapi in più per l'app (26 novembre 2026): il cappello di feltro a tesa corta, quello di paglia a tesa larga di
+# chi lavora nei campi, il soggolo delle donne sposate (la fascia di lino sotto il mento con la cuffietta tonda, Duecento)
+if os.environ.get('GENTE') == 'unity':
+    for ruolo, piu in (('mercante', ['cappello']), ('popolano', ['cappello']), ('artigiano', ['cappello']), ('vecchio', ['cappello']),
+                       ('contadino', ['paglia', 'paglia', 'cappello']), ('contadina', ['paglia']),
+                       ('mercantessa', ['soggolo', 'soggolo']), ('nobildonna', ['soggolo', 'soggolo']), ('vecchia', ['soggolo'])):
+        if ruolo in SPEC: SPEC[ruolo] = dict(SPEC[ruolo], capo=list(SPEC[ruolo]['capo']) + piu)
 
 
 def pulisci():
@@ -302,6 +309,180 @@ def volto(base, r):
                 TargetService.load_target(base, os.path.join(cartella, f), weight=w)
 
 
+# ---------------------------------------------------------------- le forme del volto (25 novembre 2026)
+# Lo scheletro cmu_mb (quello dei movimenti registrati) non ha palpebre né mascella. Le due forme «occhi_chiusi» e
+# «bocca_aperta» si calcolano sul corpo base di MPFB con i pesi dello scheletro completo (rig «default»: orbicularis03/04
+# per le palpebre, jaw per la mascella) e si trasferiscono al proxy del corpo e alle sopracciglia vertice per vertice,
+# dal punto più vicino del corpo base. In Unity le muove Volto.cs (sbattere gli occhi, parlare).
+def _pesi_volto():
+    try:
+        import importlib
+        m = importlib.import_module('bl_ext.user_default.mpfb')
+        p = os.path.join(os.path.dirname(m.__file__), 'data', 'rigs', 'standard', 'weights.default.json')
+        if os.path.exists(p): return p
+    except Exception: pass
+    return os.path.join(os.path.dirname(DATI('proxymeshes')), 'rigs', 'standard', 'weights.default.json')
+PESI_VOLTO = _pesi_volto()
+
+def forme_volto(base, bersagli):
+    from mathutils import Matrix, kdtree
+    dg = bpy.context.evaluated_depsgraph_get()
+    be = base.evaluated_get(dg); mb = be.to_mesh()
+    pos = [base.matrix_world @ v.co for v in mb.vertices]
+    be.to_mesh_clear()
+    W = json.load(open(PESI_VOLTO))['weights']
+    occhi, bocca = {}, {}
+    spalancati, aggrottata, alzata, triste, angoli_giu, angoli_su = {}, {}, {}, {}, {}, {}
+    for lato in ('L', 'R'):
+        su = dict((i, w) for i, w in W.get('orbicularis03.' + lato, []) if i < len(pos))
+        giu = dict((i, w) for i, w in W.get('orbicularis04.' + lato, []) if i < len(pos))
+        if not su or not giu: continue
+        zs = [pos[i].z for i, w in su.items() if w > 0.5] or [pos[i].z for i in su]
+        zg = [pos[i].z for i, w in giu.items() if w > 0.5] or [pos[i].z for i in giu]
+        h = max(0.0, sum(zs) / len(zs) - sum(zg) / len(zg))
+        for i, w in su.items(): occhi[i] = Vector((0, 0, -h * 0.97 * w))
+        for i, w in giu.items(): occhi[i] = occhi.get(i, Vector()) + Vector((0, 0, h * 0.15 * w))
+        for i, w in su.items(): spalancati[i] = Vector((0, 0, h * 0.35 * w))
+    # le espressioni (26 novembre 2026): sopracciglia (gruppo oculi01 del rig completo) e angoli della bocca (oris07,
+    # l'angolo delle labbra); Volto.cs le mescola in rabbia, paura, dolore e gioia
+    for lato in ('L', 'R'):
+        sop = dict((i, w) for i, w in W.get('oculi01.' + lato, []) if i < len(pos))
+        if sop:
+            xs = [abs(pos[i].x) for i, w in sop.items() if w > 0.3] or [abs(pos[i].x) for i in sop]
+            x0, x1 = min(xs), max(xs)
+            for i, w in sop.items():
+                fi = max(0.0, min(1.0, (x1 - abs(pos[i].x)) / max(1e-4, x1 - x0)))     # 1 verso il naso, 0 verso la tempia
+                verso = -1.0 if pos[i].x > 0 else 1.0                                  # verso la mezzeria
+                aggrottata[i] = Vector((verso * 0.003 * w * fi, 0, -0.0075 * w * (0.4 + 0.6 * fi)))
+                alzata[i] = Vector((0, 0, 0.007 * w))
+                triste[i] = Vector((0, 0, w * (0.0095 * fi - 0.0025 * (1 - fi))))
+        ang = [(pos[i], w) for i, w in W.get('oris07.' + lato, []) if i < len(pos)]
+        if ang:
+            sw = sum(w for _, w in ang); c = sum((p * w for p, w in ang), Vector()) / sw
+            verso = 1.0 if c.x > 0 else -1.0
+            for i, p in enumerate(pos):
+                d2 = (p - c).length_squared
+                if d2 > 0.0009: continue
+                g = math.exp(-d2 / 0.011 ** 2)
+                angoli_giu[i] = angoli_giu.get(i, Vector()) + Vector((0, 0.001 * g, -0.0065 * g))
+                angoli_su[i] = angoli_su.get(i, Vector()) + Vector((verso * 0.004 * g, 0.0025 * g, 0.006 * g))
+    jaw = dict((i, w) for i, w in W.get('jaw', []) if i < len(pos))
+    if jaw:
+        c = sum((pos[i] for i in jaw), Vector()) / len(jaw)
+        perno = c + Vector((0, 0.07, 0.045))          # dietro e sopra il mento, verso l'orecchio (il volto guarda verso −y)
+        R = Matrix.Rotation(0.32, 3, 'X')
+        for i, w in jaw.items(): bocca[i] = w * ((R @ (pos[i] - perno)) + perno - pos[i])
+    albero = kdtree.KDTree(len(pos))
+    for i, p in enumerate(pos): albero.insert(p, i)
+    albero.balance()
+    pesi_corpo = taglia_bocca(bersagli[0][0], jaw, pos, albero, perno, R) if (jaw and os.environ.get('TAGLIO_BOCCA', '1') != '0') else None      # le labbra separate: di serie dal 25 novembre 2026 (TAGLIO_BOCCA=0 per tornare alla bocca chiusa)
+    if pesi_corpo is not None: R = Matrix.Rotation(0.17, 3, 'X')        # con le labbra separate basta un'apertura più piccola
+    for o, raggio in bersagli:
+        if o.data.shape_keys is None: o.shape_key_add(name='Basis', from_mix=False)
+        inv = o.matrix_world.inverted().to_3x3()
+        for nome, spost in (('occhi_chiusi', occhi), ('bocca_aperta', bocca), ('occhi_spalancati', spalancati),
+                            ('fronte_aggrottata', aggrottata), ('fronte_alzata', alzata), ('fronte_triste', triste),
+                            ('angoli_giu', angoli_giu), ('angoli_su', angoli_su)):
+            if not spost and nome not in ('occhi_chiusi', 'bocca_aperta'): continue
+            k = o.shape_key_add(name=nome, from_mix=False)
+            for v in o.data.vertices:
+                q = o.matrix_world @ v.co
+                if nome == 'bocca_aperta' and pesi_corpo is not None and o is bersagli[0][0]:
+                    # il corpo con le labbra tagliate: la mascella ruota ogni vertice secondo il suo peso, lato per lato
+                    w = pesi_corpo[v.index]
+                    if w > 0: k.data[v.index].co = v.co + inv @ (w * ((R @ (q - perno)) + perno - q))
+                    continue
+                _, i, d = albero.find(q)
+                if d <= raggio and i in spost: k.data[v.index].co = v.co + inv @ spost[i]
+
+
+def taglia_bocca(corpo, jaw, pos, albero, perno, R):
+    """Il proxy del corpo ha le labbra unite: si separano lungo la linea delle labbra e dietro si mette un fondo scuro.
+    La linea si trova sul corpo base, che ha la bocca aperta: sulla mezzeria del volto, il bordo alto del labbro di sotto
+    (peso della mascella alto) e il bordo basso del labbro di sopra (peso basso); la linea sta in mezzo. Si tagliano i
+    lati del proxy che corrono lungo quella linea, davanti; il lato di sotto segue poi la mascella, quello di sopra no.
+    Restituisce il peso della mascella di ogni vertice del corpo dopo il taglio (None se la linea non si trova)."""
+    import bmesh
+    mw = corpo.matrix_world
+    mezzo = [i for i in range(len(pos)) if abs(pos[i].x) < 0.006]
+    ymin = min(pos[i].y for i in jaw)
+    # la superficie esterna, sulla mezzeria: dall'alto in giù, il primo punto con un po' di peso della mascella è il
+    # bordo alto del labbro di sotto; il punto senza peso subito sopra è il bordo del labbro di sopra (il labbro di sotto
+    # ha un peso basso e graduale, 0,3–0,6: guardato sull'allievo il 25 novembre 2026)
+    # il profilo: il punto più avanti ogni 2 mm di altezza (con il mento che sporge, le labbra stanno più indietro del
+    # mento di oltre 6 mm: un quarto delle figure, 25 novembre 2026)
+    fasce = {}
+    for i in mezzo:
+        k = round(pos[i].z / 0.002)
+        if k not in fasce or pos[i].y < pos[fasce[k]].y: fasce[k] = i
+    fuori = sorted((pos[i].z, jaw.get(i, 0.0)) for i in fasce.values())
+    zs = next((z for z, w in reversed(fuori) if w >= 0.25), None)
+    if zs is not None: ymin = min(pos[i].y for i in mezzo if abs(pos[i].z - zs) < 0.02)      # il davanti, all'altezza delle labbra
+    if os.environ.get('TAGLIO_DEBUG'): print('BOCCA fuori (z,w):', [(round(z, 4), round(w, 2)) for z, w in fuori][-40:])
+    if zs is None: return None
+    sopra = [z for z, w in fuori if z > zs and w < 0.1]
+    if not sopra: return None
+    # la fessura tra le labbra: sopra il punto dove il peso della mascella finisce, il punto della superficie esterna che
+    # rientra di più (le labbra sporgono, la fessura no)
+    # cercata sul proxy, che è la pelle vera: sul corpo base i punti dentro la bocca stanno quasi a filo delle labbra
+    # (nel vecchio, figura 72 del 1216, il 25 novembre 2026), e lì la fessura si confondeva con l'interno
+    def peso(co):
+        _, i, d = albero.find(mw @ co)
+        return jaw.get(i, 0.0) if d < 0.02 else 0.0
+    pelle = [mw @ v.co for v in corpo.data.vertices]
+    fessura = [(q.y, q.z) for q in pelle if abs(q.x) < 0.004 and q.y < ymin + 0.012 and zs + 0.006 < q.z < zs + 0.03]
+    if not fessura:
+        fessura = [(pos[i].y, pos[i].z) for i in mezzo if pos[i].y < ymin + 0.012 and zs + 0.006 < pos[i].z < zs + 0.03 and jaw.get(i, 0.0) < 0.03]
+    # non il punto più indietro di tutti (il volto sporge salendo, e vincerebbe sempre il fondo), ma quello che rientra
+    # di più rispetto alla pelle subito sopra e subito sotto (8 mm): la fessura tra due labbra (Cilia, 25 novembre 2026)
+    profilo = [(q.z, q.y) for q in pelle if abs(q.x) < 0.004 and q.y < ymin + 0.012]
+    def rientra(y, z):
+        sotto = [b for a, b in profilo if z - 0.008 <= a < z - 0.0005]
+        sopra_ = [b for a, b in profilo if z + 0.0005 < a <= z + 0.008]
+        return y - max(min(sotto), min(sopra_)) if sotto and sopra_ else -1.0
+    zl = max(fessura, key=lambda p: rientra(*p))[1] if fessura else (zs + min(sopra)) / 2        # la linea delle labbra
+    if os.environ.get('TAGLIO_DEBUG'): print('BOCCA zs', round(zs, 4), 'ymin', round(ymin, 4), 'fessura', sorted((round(z, 4), round(y, 4)) for y, z in fessura))
+    bm = bmesh.new(); bm.from_mesh(corpo.data); bm.verts.ensure_lookup_table()
+    def sulla_linea(p):
+        q = mw @ p
+        return abs(q.x) < 0.019 and abs(q.z - zl) < 0.0045 and q.y < ymin + 0.012
+    taglio = [e for e in bm.edges if len(e.link_faces) == 2 and sulla_linea(e.verts[0].co) and sulla_linea(e.verts[1].co)]
+    print('BOCCA linea a z', round(zl, 4), 'lati da tagliare:', len(taglio))
+    if not taglio:
+        bm.free(); return None
+    centro = sum(((mw @ v.co) for e in taglio for v in e.verts), Vector()) / (2 * len(taglio))
+    if os.environ.get('TAGLIO_DEBUG'):
+        fr = sorted(((mw @ v.co).z, (mw @ v.co).y) for v in bm.verts if abs((mw @ v.co).x) < 0.004 and zl - 0.06 < (mw @ v.co).z < zl + 0.06)
+        print('BOCCA base (z,y,w):', [(round(pos[i].z,4), round(pos[i].y,4), round(jaw.get(i,0.0),2)) for i in sorted(mezzo, key=lambda i: pos[i].z) if zl-0.06<pos[i].z<zl+0.06 and pos[i].y<ymin+0.03]); print('BOCCA centro taglio', [round(c, 4) for c in centro], 'mezzeria del proxy (z, y):', [(round(z, 4), round(y, 4)) for z, y in fr])
+    largo = max(abs((mw @ v.co).x - centro.x) for e in taglio for v in e.verts)
+    bmesh.ops.split_edges(bm, edges=taglio)
+    bm.verts.ensure_lookup_table()
+    pesi = []
+    for v in bm.verts:
+        q = mw @ v.co
+        zf = sum((mw @ f.calc_center_median()).z for f in v.link_faces) / len(v.link_faces) if v.link_faces else q.z
+        if abs(q.x) < 0.035 and q.y < ymin + 0.03 and zl - 0.03 < q.z < zl + 0.012 and v.link_faces:
+            # vicino alla linea: il labbro di sotto (le facce sotto la linea) si muove tutto con la mascella, quello di
+            # sopra resta; più in giù il peso sfuma verso quello del corpo base, per non strappare il mento
+            # e più al centro che agli angoli, che restano chiusi: la bocca si apre a ovale
+            fx = max(0.0, 1.0 - (abs(q.x) / 0.021) ** 2)
+            if zf >= zl: pesi.append(0.0)
+            else:
+                t = max(0.0, min(1.0, (zl - q.z - 0.018) / 0.012))
+                pieno = (1 - t) * 1.0 + t * max(peso(v.co), 0.6)
+                pesi.append(fx * pieno + (1 - fx) * peso(v.co))
+        else:
+            pesi.append(peso(v.co))
+    bm.to_mesh(corpo.data); bm.free(); corpo.data.update()
+    # il fondo scuro della bocca, un ovale poco dietro la linea delle labbra, che segue la testa
+    rig = corpo.parent
+    n = 16; c = (centro.x, centro.y + 0.022, centro.z - 0.006)
+    verts = [c] + [(c[0] + math.cos(2 * math.pi * k / n) * largo * 0.95, c[1], c[2] + math.sin(2 * math.pi * k / n) * 0.016) for k in range(n)]
+    facce = [(0, 1 + k, 1 + (k + 1) % n) for k in range(n)]
+    nuova_mesh('bocca', rig, verts, facce, [[('Head', 1)]] * len(verts), materiale('bocca', lin((40, 14, 14)), 0.6))
+    return pesi
+
+
 def crea(var):
     r = random.Random(var['seme'])
     forza = var.get('forza', {})
@@ -316,7 +497,7 @@ def crea(var):
     HumanService.add_builtin_rig(base, 'cmu_mb')
     rig = next(o for o in bpy.data.objects if o.type == 'ARMATURE')
     rig.name = f'figura-{var["n"]:02d}'
-    proxy = 'male1591' if m else 'female1605'
+    proxy = ('male1591' if m else 'female1605') if not os.environ.get('CORPO_FINE') else ('male_generic' if m else 'female_generic')      # CORPO_FINE=1: il corpo dettagliato (prova del 25 novembre 2026)
     HumanService.add_mhclo_asset(os.path.join(DATI('proxymeshes'), proxy, proxy + '.proxy'), base, asset_type='Proxymeshes', subdiv_levels=0)
     HumanService.add_mhclo_asset(os.path.join(DATI('eyes'), 'low-poly', 'low-poly.mhclo'), base, asset_type='Eyes', subdiv_levels=0, material_type='MAKESKIN')
     if var['eta'] > 0.25:
@@ -337,6 +518,7 @@ def crea(var):
     scarpe = lin(r.choice(CUOIO))
     orlo = forza.get('orlo') or r.uniform(*sp['orlo'])
     capo = forza.get('capo') or r.choice(sp['capo'])
+    if os.environ.get('CAPO_PROVA'): capo = os.environ['CAPO_PROVA']      # per provare un copricapo
     mantello = ('mantello' in forza) if forza else r.random() < sp.get('mantello', 0)
     pelle_tinta = r.choice(PELLI)
     capelli_tinta = (0.42, 0.4, 0.38) if var['eta'] > 0.78 and r.random() < 0.7 else r.choice(CAPELLI_COL)
@@ -556,7 +738,30 @@ def crea(var):
                               18, math.pi * 0.62, math.pi * 1.38, tc.x, tc.y + 0.01, 1, 1, False)
         pesi = [[('Head', smooth(zc, tc.z, z)), ('Neck1', 1 - smooth(zc, tc.z, z) - smooth(zc, zs - 0.08, z) * 0.5), ('Spine1', smooth(zc, zs - 0.08, z) * 0.5)] for (_, _, z) in verts]
         nuova_mesh('velo-dietro', rig, verts, facce, pesi, mat)
+    elif capo in ('cappello', 'paglia'):
+        # la cupola e la tesa, attorno alla testa all'altezza della fronte
+        paglia = capo == 'paglia'
+        col = lin(r.choice([(196, 168, 106), (184, 152, 92), (206, 182, 124)])) if paglia else lin(r.choice(LANA + TINTE))
+        rx, ry = tr.x * 0.92 + 0.014, tr.y * 0.86 + 0.014          # la testa all'altezza della fronte
+        zb, ztesta = tc.z + tr.z * (0.56 if paglia else 0.48), tc.z + tr.z
+        zt = ztesta + (0.035 if paglia else 0.018)
+        tesa = 0.1 if paglia else 0.028
+        # il feltro: una cupola bassa e tonda con la tesa corta e un poco rialzata; la paglia: cupola più alta, tesa larga e piatta
+        prof = [(zt, 0.01, 0.01), (zt - 0.008, 0.5 * rx, 0.5 * ry), (zb + (zt - zb) * 0.45, 0.93 * rx, 0.93 * ry), (zb + 0.006, rx, ry),
+                (zb + (0.0 if paglia else 0.012), rx + tesa, ry + tesa), (zb - (0.012 if paglia else 0.0), rx + tesa * (1.08 if paglia else 1.0), ry + tesa * (1.08 if paglia else 1.0))]
+        verts, facce = tornio(prof, 24, 0, 2 * math.pi, tc.x, tc.y + 0.012, 1, 1, True)
+        nuova_mesh(capo, rig, verts, facce, [[('Head', 1)]] * len(verts), materiale(capo, col, 0.9))
+    elif capo == 'soggolo':
+        # la fascia sotto il mento (un guscio che scende fino alla mascella e lascia il viso scoperto) e la cuffietta tonda
+        mat = materiale('soggolo', lin(r.choice(LINO)), 0.95)
+        guscio('soggolo', tc + Vector((0, 0.01, 0.002)), tr + Vector((0.012, 0.012, 0.012)), tc.z - tr.z * 1.05, True, mat)
+        rx, ry = tr.x * 0.8, tr.y * 0.74
+        zt, zb = tc.z + tr.z + 0.01, tc.z + tr.z * 0.7
+        verts, facce = tornio([(zt, 0.005, 0.005), (zt, rx, ry), (zb, rx, ry)], 20, 0, 2 * math.pi, tc.x, tc.y + 0.012, 1, 1, True)
+        nuova_mesh('cuffietta', rig, verts, facce, [[('Head', 1)]] * len(verts), mat)
     capelli = None
+    if capo in ('cappello', 'paglia'):
+        capelli = 'short02' if m else 'braid01'          # sotto il cappello, i capelli corti (le trecce per le donne)
     if capo == 'nudo':
         # gli uomini del Duecento portano la zazzera, i capelli al mento
         capelli = 'short02' if sp.get('tonsura') else r.choice(['bob01', 'bob02', 'bob01', 'short02']) if m else 'braid01'
@@ -591,6 +796,12 @@ def crea(var):
         nuova_mesh('ghirlanda', rig, verts, facce, [[('Head', 1)]] * len(verts), materiale('ghirlanda', lin((70, 104, 52)), 0.8))
         accessori.append('ghirlanda')
 
+    # --- le forme del volto, dal corpo base al proxy e alle sopracciglia (poi il corpo base si toglie)
+    try:
+        bers = [(corpo, 0.02)] + [(o, 0.015) for o in rig.children if o.type == 'MESH' and ('brow' in o.name.lower() or 'lash' in o.name.lower())]
+        forme_volto(base, bers)
+    except Exception as e:
+        print('VOLTO non fatto:', e)
     # --- via il corpo ad alta risoluzione e gli oggetti di servizio
     bpy.data.objects.remove(base, do_unlink=True)
     for o in rig.children:
@@ -618,7 +829,7 @@ def esporta(rig, file):
     for o in rig.children: o.select_set(True)
     bpy.context.view_layer.objects.active = rig
     bpy.ops.export_scene.gltf(filepath=file, export_format='GLB', use_selection=True, export_animations=False,
-                              export_skins=True, export_morph=False, export_yup=True, export_apply=False,
+                              export_skins=True, export_morph=True, export_morph_normal=False, export_morph_tangent=False, export_yup=True, export_apply=False,
                               export_image_format='JPEG', export_jpeg_quality=82, export_materials='EXPORT')
 
 

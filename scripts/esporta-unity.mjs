@@ -170,7 +170,9 @@ if (!NEL_1300) {
   const assets = new URL('../../unity/Firenze1216/Assets/', qui);
   for (const [da, a] of [['case', 'Modelli/Case'], ['vegetazione', 'Modelli/Vegetazione'], ['campagna', 'Modelli/Campagna'], ['monumenti', 'Modelli/Monumenti'], ['texture', 'Texture'],
     // la gente: le 36 figure per epoca e gli animali; i movimenti li scrive strumenti/figure/movimenti.py con GENTE=unity
-    ['figure', 'Modelli/Gente/1216'], ['figure-1300', 'Modelli/Gente/1300'], ['animali', 'Modelli/Animali']])
+    // (non le figure del browser: quelle dell'app sono 87 per epoca, fatte a parte con GENTE=unity in strumenti/figure;
+    //  copiarle sopra, come si faceva fino al 25 novembre 2026, ne lasciava 36)
+    ['animali', 'Modelli/Animali']])
     cpSync(new URL(`../public/${da}/`, qui), new URL(a + '/', assets), { recursive: true });
 }
 const perTipo = {}; for (const c of dati.case) perTipo[c.modello ? 'blender' : c.sulFiume ? 'sul fiume' : c.tipo] = (perTipo[c.modello ? 'blender' : c.sulFiume ? 'sul fiume' : c.tipo] || 0) + 1;
