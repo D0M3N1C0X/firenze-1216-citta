@@ -148,7 +148,11 @@ const ui = new Interfaccia({
   mappa: on => mappa?.mostra(on),
   pioggia: on => impostaPioggia(on)
 });
-qualita = ui.qualitaRicordata === 'media' ? 'media' : 'alta';
+// Su schermi mobili, in assenza di una preferenza salvata, si parte dal profilo
+// bilanciato: evita di attivare subito GTAO, ombre ad alta risoluzione e DPR 2.
+const preferenzaQualita = ui.qualitaScelta;
+const mobilePerDefault = matchMedia('(max-width: 768px), (pointer: coarse)').matches;
+qualita = preferenzaQualita === 'media' ? 'media' : preferenzaQualita === 'alta' ? 'alta' : mobilePerDefault ? 'media' : 'alta';
 renderer.setPixelRatio(qualita === 'alta' ? Math.min(devicePixelRatio, 2) : 1);
 ui.applicaPreferenze();
 // la mappa con «tu sei qui» (ui/mappa.js): solo in città, dopo che le strade sono pronte
