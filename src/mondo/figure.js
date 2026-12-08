@@ -81,27 +81,6 @@ export async function caricaAnimali() {
   const out = {};
   await mapWithConcurrency(Object.keys(info), 2, async nome => {
     try {
-    const gltf = await loader.loadAsync(`./animali/${nome}.glb`);
-    gltf.scene.traverse(o => {
-      if (!o.isMesh) return;
-      const m = o.material;
-      // criniera e coda: ritaglio netto, come i capelli delle figure
-      if (m.transparent || m.alphaTest > 0) { m.transparent = false; m.depthWrite = true; m.alphaTest = 0.5; }
-    });
-    out[nome] = { nome, scene: gltf.scene, clip: Object.fromEntries(gltf.animations.map(a => [a.name, a])), info: info[nome] };
-    } catch (error) {
-      console.warn('modello animale non caricato:', nome, error);
-    }
-  });
-  return Object.keys(out).length ? out : null;
-}
-
-export async function caricaAnimali() {
-  const info = await fetch('./animali/animali.json').then(r => r.json());
-  const loader = new GLTFLoader();
-  const out = {};
-  await mapWithConcurrency(Object.keys(info), 2, async nome => {
-    try {
       const gltf = await loader.loadAsync('./animali/' + nome + '.glb');
       gltf.scene.traverse(o => {
         if (!o.isMesh) return;
