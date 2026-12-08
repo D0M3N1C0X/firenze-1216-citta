@@ -8,6 +8,22 @@ const VITA = typeof location !== 'undefined' && new URLSearchParams(location.sea
 const CARTELLA = VITA ? `./vita/gente/${NEL_1300 ? '1300' : '1216'}/` : NEL_1300 ? './figure-1300/' : './figure/';
 const MOVIMENTI = VITA ? './vita/gente/movimenti' : './figure/movimenti';
 
+// Evita di avviare decine di richieste GLB contemporaneamente: Safari su iOS
+// può saturare memoria e connessioni durante il caricamento iniziale.
+async function mapWithConcurrency(items, limit, task) {
+  const results = new Array(items.length);
+  let next = 0;
+  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (true) {
+      const index = next++;
+      if (index >= items.length) return;
+      results[index] = await task(items[index], index);
+    }
+  });
+  await Promise.all(workers);
+  return results;
+}
+
 /* =====================================================================
    LE FIGURE PRODOTTE IN BLENDER
 
@@ -27,7 +43,7 @@ export async function caricaFigure(avanzamento = () => {}) {
   ]);
   const anche0 = altezzaAnche(mov.scene);
   let fatti = 0;
-  const varianti = await Promise.all(elenco.map(async info => {
+  const varianti = await mapWithConcurrency(elenco, 3, async info => {
     const gltf = await loader.loadAsync(CARTELLA + info.file);
     avanzamento(++fatti, elenco.length);
     gltf.scene.traverse(o => {
@@ -58,7 +74,7 @@ export async function caricaFigure(avanzamento = () => {}) {
       clip[c.name] = copia;
     }
     return { info, scene: gltf.scene, clip, scala: k };
-  }));
+  });
   return { varianti, infoMov };
 }
 
@@ -71,7 +87,7 @@ export async function caricaAnimali() {
   const info = await fetch('./animali/animali.json').then(r => r.json());
   const loader = new GLTFLoader();
   const out = {};
-  await Promise.all(Object.keys(info).map(async nome => {
+  await mapWithConcurrency(Object.keys(info), 2, async nome => {
     const gltf = await loader.loadAsync(`./animali/${nome}.glb`);
     gltf.scene.traverse(o => {
       if (!o.isMesh) return;
@@ -80,7 +96,7 @@ export async function caricaAnimali() {
       if (m.transparent || m.alphaTest > 0) { m.transparent = false; m.depthWrite = true; m.alphaTest = 0.5; }
     });
     out[nome] = { nome, scene: gltf.scene, clip: Object.fromEntries(gltf.animations.map(a => [a.name, a])), info: info[nome] };
-  }));
+  });
   return out;
 }
 
