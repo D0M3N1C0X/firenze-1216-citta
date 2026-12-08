@@ -13,7 +13,7 @@
     "osm": "node scripts/osm-estrai.mjs",
     "osm-1300": "node scripts/osm-1300-estrai.mjs",
     "copione": "node scripts/copione-estrai.mjs",
-    "verifica": "node src/collana/collana.mjs verifica && node scripts/verifica.mjs && EPOCA=1300 node scripts/verifica-1300.mjs",
+    "verifica": "node src/collana/collana.mjs verifica && node scripts/verifica.mjs && EPOCA=1300 node scripts/verifica-1300.mjs && node scripts/verifica-caricamento.mjs",
     "parametri": "node scripts/parametri-monumenti.mjs",
     "racconto": "node scripts/verifica-regia.mjs && node scripts/esporta-racconto.mjs",
     "oggi": "node scripts/esporta-oggi.mjs",
