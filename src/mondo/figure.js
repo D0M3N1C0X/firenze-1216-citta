@@ -29,8 +29,8 @@ export async function caricaFigure(avanzamento = () => {}) {
   const anche0 = altezzaAnche(mov.scene);
   let fatti = 0;
   const varianti = await mapWithConcurrency(elenco, 3, async info => {
+    try {
     const gltf = await loader.loadAsync(CARTELLA + info.file);
-    avanzamento(++fatti, elenco.length);
     gltf.scene.traverse(o => {
       if (!o.isMesh) return;
       const m = o.material;
@@ -59,8 +59,15 @@ export async function caricaFigure(avanzamento = () => {}) {
       clip[c.name] = copia;
     }
     return { info, scene: gltf.scene, clip, scala: k };
+    } catch (error) {
+      console.warn('variante figura non caricata:', info.file, error);
+      return null;
+    } finally {
+      avanzamento(++fatti, elenco.length);
+    }
   });
-  return { varianti, infoMov };
+  const disponibili = varianti.filter(Boolean);
+  return disponibili.length ? { varianti: disponibili, infoMov } : null;
 }
 
 /**
@@ -73,6 +80,7 @@ export async function caricaAnimali() {
   const loader = new GLTFLoader();
   const out = {};
   await mapWithConcurrency(Object.keys(info), 2, async nome => {
+    try {
     const gltf = await loader.loadAsync(`./animali/${nome}.glb`);
     gltf.scene.traverse(o => {
       if (!o.isMesh) return;
@@ -81,8 +89,11 @@ export async function caricaAnimali() {
       if (m.transparent || m.alphaTest > 0) { m.transparent = false; m.depthWrite = true; m.alphaTest = 0.5; }
     });
     out[nome] = { nome, scene: gltf.scene, clip: Object.fromEntries(gltf.animations.map(a => [a.name, a])), info: info[nome] };
+    } catch (error) {
+      console.warn('modello animale non caricato:', nome, error);
+    }
   });
-  return out;
+  return Object.keys(out).length ? out : null;
 }
 
 function altezzaAnche(radice) {
