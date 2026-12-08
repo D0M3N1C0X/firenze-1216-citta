@@ -13,9 +13,12 @@ const result = await mapWithConcurrency([1, 2, 3, 4, 5, 6], 2, async (value) => 
 assert.deepEqual(result, [2, 4, 6, 8, 10, 12]);
 assert.equal(maximum, 2, "the worker pool must respect its concurrency limit");
 assert.deepEqual(await mapWithConcurrency([], 3, async x => x), []);
-await assert.rejects(() => mapWithConcurrency([1, 2, 3], 2, async value => {
+await let started = 0;
+await assert.rejects(() => mapWithConcurrency([1, 2, 3, 4], 2, async value => {
+  started += 1;
   if (value === 1) throw new Error("asset failed");
   await Promise.resolve();
   return value;
 }), /asset failed/);
+assert.ok(started <= 2, "a failed asset must stop scheduling further downloads");
 console.log("asset loading concurrency checks passed");
