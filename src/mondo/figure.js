@@ -1,5 +1,6 @@
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { NEL_1300 } from './epoca.js';
+import { mapWithConcurrency } from './caricamento.js';
 
 // nel 1300 le stesse persone vestite come nel 1300 (strumenti/figure/figure.py con EPOCA=1300);
 // i movimenti sono gli stessi e restano in public/figure/
@@ -7,22 +8,6 @@ import { NEL_1300 } from './epoca.js';
 const VITA = typeof location !== 'undefined' && new URLSearchParams(location.search).has('vita');
 const CARTELLA = VITA ? `./vita/gente/${NEL_1300 ? '1300' : '1216'}/` : NEL_1300 ? './figure-1300/' : './figure/';
 const MOVIMENTI = VITA ? './vita/gente/movimenti' : './figure/movimenti';
-
-// Evita di avviare decine di richieste GLB contemporaneamente: Safari su iOS
-// può saturare memoria e connessioni durante il caricamento iniziale.
-async function mapWithConcurrency(items, limit, task) {
-  const results = new Array(items.length);
-  let next = 0;
-  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
-    while (true) {
-      const index = next++;
-      if (index >= items.length) return;
-      results[index] = await task(items[index], index);
-    }
-  });
-  await Promise.all(workers);
-  return results;
-}
 
 /* =====================================================================
    LE FIGURE PRODOTTE IN BLENDER
