@@ -44,6 +44,7 @@ import { Abitanti } from './mondo/abitanti.js';
 import { costruisciOggi, diradaAlberi, postoLibero } from './mondo/oggi.js';
 import { COLORI_RESTA, oggiDi } from './dati/oggi-luoghi.js';
 import { caricaAnimali, caricaFigure } from './mondo/figure.js';
+import { qualitaIniziale } from './mondo/qualita.js';
 import { Suoni } from './mondo/suoni.js';
 import { alba, formatoOra, oraCanonica } from './mondo/sole.js';
 import { Controlli } from './controlli.js';
@@ -152,8 +153,9 @@ const ui = new Interfaccia({
 // bilanciato: evita di attivare subito GTAO, ombre ad alta risoluzione e DPR 2.
 const preferenzaQualita = ui.qualitaScelta;
 const mobilePerDefault = matchMedia('(max-width: 768px), (pointer: coarse)').matches;
-qualita = preferenzaQualita === 'media' ? 'media' : preferenzaQualita === 'alta' ? 'alta' : mobilePerDefault ? 'media' : 'alta';
+qualita = qualitaIniziale(preferenzaQualita, mobilePerDefault);
 renderer.setPixelRatio(qualita === 'alta' ? Math.min(devicePixelRatio, 2) : 1);
+ui.segna('#seg-qualita', qualita); // l'indicatore deve riflettere il profilo realmente attivo
 ui.applicaPreferenze();
 // la mappa con «tu sei qui» (ui/mappa.js): solo in città, dopo che le strade sono pronte
 let mappa = null;
