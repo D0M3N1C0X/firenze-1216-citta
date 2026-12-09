@@ -1,5 +1,12 @@
 import assert from "node:assert/strict";
 import { mapWithConcurrency } from "../src/mondo/caricamento.js";
+import { qualitaIniziale } from "../src/mondo/qualita.js";
+
+assert.equal(qualitaIniziale(null, true), "media");
+assert.equal(qualitaIniziale(null, false), "alta");
+assert.equal(qualitaIniziale("alta", true), "alta", "an explicit high-quality preference must win");
+assert.equal(qualitaIniziale("media", false), "media", "an explicit balanced preference must win");
+assert.equal(qualitaIniziale("invalid", true), "media", "unknown preferences must use the mobile fallback");
 
 let active = 0;
 let maximum = 0;
