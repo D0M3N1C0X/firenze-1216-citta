@@ -152,7 +152,7 @@ const ui = new Interfaccia({
 // Su schermi mobili, in assenza di una preferenza salvata, si parte dal profilo
 // bilanciato: evita di attivare subito GTAO, ombre ad alta risoluzione e DPR 2.
 const preferenzaQualita = ui.qualitaScelta;
-const mobilePerDefault = matchMedia('(max-width: 768px), (pointer: coarse)').matches;
+const mobilePerDefault = matchMedia('(max-width: 768px), (any-pointer: coarse)').matches;
 qualita = qualitaIniziale(preferenzaQualita, mobilePerDefault);
 renderer.setPixelRatio(qualita === 'alta' ? Math.min(devicePixelRatio, 2) : 1);
 ui.segna('#seg-qualita', qualita); // l'indicatore deve riflettere il profilo realmente attivo
