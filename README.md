@@ -1,7 +1,4 @@
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="site-assets/cover-dark.png">
-  <img alt="Walk the city of the Buondelmonte murder: Florence on Easter morning 1216, two days to walk through, the 1172–75 circle of walls rebuilt." src="site-assets/cover-light.png">
-</picture>
+<a href="https://d0m3n1c0x.github.io/firenze-1216-citta/"><img src="site-assets/cover.svg" alt="Walk Florence on Easter morning, 1216. The city inside the walls of 1172–75, on the day of the Buondelmonte murder." width="100%"></a>
 
 <p align="center">
   <a href="https://d0m3n1c0x.github.io/firenze-1216-citta/"><b>Walk the city</b></a> ·
