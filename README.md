@@ -11,6 +11,12 @@
 
 # Florence, 1216: the city
 
+> **Status: prototype.** Automated checks confirm on each change that every place can be reached on foot and every scene has a
+> walkable point of view. No medievalist has reviewed it and no class has tried it. Last checked: 21 December 2026.
+
+[![CI](https://github.com/D0M3N1C0X/firenze-1216-citta/actions/workflows/ci.yml/badge.svg)](https://github.com/D0M3N1C0X/firenze-1216-citta/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/D0M3N1C0X/firenze-1216-citta/actions/workflows/codeql.yml/badge.svg)](https://github.com/D0M3N1C0X/firenze-1216-citta/actions/workflows/codeql.yml)
+
 Florence on Easter morning 1216, to walk through on foot. It is the explorable part of *Cosa fatta capo ha*, a
 serious game for schools in development: the game tells the story of the murder of Buondelmonte de' Buondelmonti,
 the event the chronicles take as the start of Guelphs and Ghibellines; the city shows the places. The class writes
@@ -54,8 +60,8 @@ Every scene of the game has a link (`?scena=IV3` opens the voices on the bridge)
 opens it in a new tab with `&gioco`, and the city then shows **Back to the game**, which closes the tab. And `npm run verifica` checks, on
 every change, that each place can be reached on foot and each scene has a walkable point of view.
 
-
 A small **map** in the corner shows where you are; tap it to open the full plan and tap a place to go there. The stops of the visit and the place cards can be **read aloud** with the device's voice, and the visit ends with **four questions for the class**. The city is in **Italian and English** (Settings, or `?lang=en`): buttons, visit, questions and cards; the game's story mode is Italian only for now.
+
 ## What it is not
 
 - **Not validated yet.** No medievalist has seen it.
@@ -84,6 +90,9 @@ textures from Poly Haven (CC0); figures from MakeHuman (CC0) with motion from th
 Database; horses, mules and donkeys from Lyndon Daniels' "Rigged Horse" (CC0). Every source and level of certainty is
 listed in [README.it.md](README.it.md#licenze-e-attribuzioni) and in the `FONTI.md` files under `strumenti/`. To cite:
 [CITATION.cff](CITATION.cff).
+
+Corrections to the sources are the most useful contribution: see [CONTRIBUTING.md](CONTRIBUTING.md). What changed is in
+[CHANGELOG.md](CHANGELOG.md).
 
 ## About
 
