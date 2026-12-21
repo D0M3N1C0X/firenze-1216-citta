@@ -12,6 +12,7 @@ type: software
 authors:
   - family-names: Perroni
     given-names: Domenico
+    orcid: "https://orcid.org/0009-0001-8806-5188"
 version: 0.3.0
 date-released: "2026-10-02"
 license: MIT

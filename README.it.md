@@ -2,6 +2,9 @@
 
 [English](README.md) · **Italiano**
 
+> **Stato: prototipo.** A ogni modifica si controlla che ogni luogo sia raggiungibile a piedi. Nessun medievista l'ha
+> rivista e nessuna classe l'ha provata. Ultimo controllo: 21 dicembre 2026.
+
 La Firenze della mattina di Pasqua del 1216, da percorrere a piedi. È la sezione esplorabile del progetto *Cosa fatta capo ha*: [il gioco](https://d0m3n1c0x.github.io/firenze-1216-citta/gioco/), un prototipo per la classe, racconta il delitto; la città mostra i luoghi.
 
 **[▶ Apri la città](https://d0m3n1c0x.github.io/firenze-1216-citta/)**
