@@ -26,7 +26,7 @@ import { Cielo, NUVOLE_U } from './mondo/cielo.js';
 import { creaAcqua, creaTerreno, quota, quotaPianura, impostaStrade, VICINO } from './mondo/terreno.js';
 import { costruisciCampi } from './mondo/campi.js';
 import { MONDO, mondoDi } from './mondo/dove.js';
-import { preparaCampo } from './mondo/fiume.js';
+import { distanzaFiume, preparaCampo } from './mondo/fiume.js';
 import { FIUME as C_FIUME, Griglia, PIAZZA, STRADA } from './mondo/griglia.js';
 import { Cantiere } from './mondo/cantiere.js';
 import { costruisciLotti, lottizza, pozziNeiCortili } from './mondo/edifici.js';
@@ -50,7 +50,7 @@ import { ORARI, PASSO_OROLOGIO, VitaQuotidiana } from './mondo/vita-quotidiana.j
 import { costruisciOggi, diradaAlberi, postoLibero } from './mondo/oggi.js';
 import { COLORI_RESTA, oggiDi } from './dati/oggi-luoghi.js';
 import { caricaAnimali, caricaFigure } from './mondo/figure.js';
-import { qualitaIniziale } from './mondo/qualita.js';
+import { PROFILO, qualitaIniziale, rapportoPixel, usaProfilo } from './mondo/qualita.js';
 import { Suoni } from './mondo/suoni.js';
 import { alba, formatoOra, oraCanonica } from './mondo/sole.js';
 import { Controlli } from './controlli.js';
@@ -161,7 +161,12 @@ const ui = new Interfaccia({
   ora: h => { ora = h; impostaOra(); },
   vai: l => vaiA(l),
   artigiano: id => vaiArtigiano(id),
-  qualita: v => { if (v !== qualita) cambiaQualita(); },
+  qualita: v => {
+    if (v === qualita || telefono) return;
+    // costruita leggera, la città non ha le foto grandi né le altre persone: per la qualità alta si ricarica, nello stesso punto
+    if (v === 'alta' && costruitaLeggera) { ui.avviso(t('avviso.ricarico'), 60000); pausa().then(() => riapri(u => u.searchParams.delete('qualita'))); return; }
+    cambiaQualita();
+  },
   racconto: () => { if (NEL_1300) return ricostruisci('1216', { racconto: '' }); visita.chiudi(false); percorso.chiudi(); racconto.alterna(); },
   movimentoRidotto: on => { movimentoRidotto = on; if (mondo) mondo.controlli.movimentoRidotto = on; },
   leggiTappe: on => { visita.leggiDaSola = on; },
@@ -171,10 +176,29 @@ const ui = new Interfaccia({
 // Su schermi mobili, in assenza di una preferenza salvata, si parte dal profilo
 // bilanciato: evita di attivare subito GTAO, ombre ad alta risoluzione e DPR 2.
 // Lo stesso per chi arriva dal link del percorso: i computer di scuola sono spesso modesti.
-const preferenzaQualita = ui.qualitaScelta;
+// ?qualita=alta o media: la qualità chiesta dal link.
+const preferenzaQualita = params.get('qualita') || ui.qualitaScelta;
 const mobilePerDefault = matchMedia('(max-width: 768px), (any-pointer: coarse)').matches;
-qualita = qualitaIniziale(preferenzaQualita, mobilePerDefault || conPercorso);
-renderer.setPixelRatio(qualita === 'alta' ? Math.min(devicePixelRatio, 2) : 1);
+const telefono = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600;
+qualita = qualitaIniziale(preferenzaQualita, mobilePerDefault || conPercorso, telefono);
+// Se l'ultima volta la pagina è stata chiusa dal browser mentre si apriva (di solito
+// per la memoria), non si riprova con la qualità alta: si riaprirebbe e chiuderebbe da capo.
+const AVVIO = 'citta.avvio';
+let interrotta = false;
+try {
+  interrotta = sessionStorage.getItem(AVVIO) === 'alta' && qualita === 'alta';
+  if (interrotta) qualita = 'media';
+  sessionStorage.setItem(AVVIO, qualita);
+} catch (e) { /* senza memoria della sessione si parte e basta */ }
+const avvioRiuscito = () => { try { sessionStorage.removeItem(AVVIO); } catch (e) { /* idem */ } };
+addEventListener('pagehide', avvioRiuscito);       // chi esce o ricarica da sé; una pagina chiusa dal browser non ci passa
+usaProfilo(qualita);
+const costruitaLeggera = qualita !== 'alta';
+let scala = 1;               // con la qualità leggera, quanto si riduce l'immagine se va ancora a scatti (controllaScioltezza)
+const pixelPerPixel = () => rapportoPixel(innerWidth, innerHeight, devicePixelRatio, scala);
+renderer.setPixelRatio(pixelPerPixel());
+if (costruitaLeggera) renderer.domElement.addEventListener('webglcontextlost', () => { if (performance.now() > 60000) riapri(); });      // i dati dei muri non sono più in memoria: si riapre dov'era
+if (telefono) ui.soloLeggera();
 ui.segna('#seg-qualita', qualita); // l'indicatore deve riflettere il profilo realmente attivo
 ui.applicaPreferenze();
 // la mappa con «tu sei qui» (ui/mappa.js): solo in città, dopo che le strade sono pronte
@@ -273,7 +297,7 @@ async function costruisci() {
   };
   await passo('Impasto la calce e cuocio i coppi…');
   // le figure si caricano mentre si fa il resto; se mancano si usano quelle generate
-  const ricca = qualita === 'alta' && MONDO === 'citta';      // più persone diverse, sui computer che ce la fanno
+  const ricca = !PROFILO.leggera && MONDO === 'citta';      // più persone diverse, sui computer che ce la fanno
   const attrezziPronti = MONDO === 'citta' ? caricaAttrezzi().catch(e => { console.warn('attrezzi non caricati:', e); return null; }) : null;
   const figure = caricaFigure(ricca).catch(e => { console.warn('figure di Blender non caricate:', e); return null; });
   const bestie = caricaAnimali().catch(e => { console.warn('animali di Blender non caricati:', e); return null; });
@@ -292,10 +316,10 @@ async function costruisci() {
   const modelliVita = params.has('vita') ? caricaVita().catch(e => { console.warn('vita di strada non caricata:', e); return null; }) : null;
   await Promise.all([
     kit, monumentiBlender, alberiBlender, caseBlender, modelliCampagna, modelliVita,
-    creaMateriali('alta', (k, n) => mostra(fatto + pesi[fase] * k / n)),
+    creaMateriali(qualita, (k, n) => mostra(fatto + pesi[fase] * k / n)),
     MONDO === 'citta' ? preparaCampo() : null
   ]);
-  impostaAnisotropia(renderer.capabilities.getMaxAnisotropy());
+  impostaAnisotropia(Math.min(PROFILO.anisotropia, renderer.capabilities.getMaxAnisotropy()));
   console.info(`materiali e fiume in ${((performance.now() - t0) / 1000).toFixed(1)} s`);
   if (MONDO === 'campi') return costruisciCampiMondo(passo, figure, bestie, t0);
 
@@ -307,7 +331,7 @@ async function costruisci() {
   // nel 1300 (?epoca=1300) i dati della città grande si caricano solo adesso, in un pezzo a parte
   const d1300 = NEL_1300 ? await carica1300() : null;
   const strade = NEL_1300 ? d1300.strade : strade1216(STRADE);
-  const terreno = creaTerreno(scene);
+  const terreno = creaTerreno(scene, qualita);
   // gli alberi si ricordano: dove oggi ci sono le case, nella Firenze di oggi si tolgono
   const primaDegliAlberi = scene.children.length;
   const vegetazione = creaVegetazione(scene, { evita: strade.filter(s => NEL_1300 ? s.fuoriVecchia : s.fuori) });
@@ -397,7 +421,7 @@ async function costruisci() {
   else controlli.colloca(20, -46, 2.62, -0.02);
 
   mondo = { cielo, acqua, griglia, cantiere, monumenti, lotti, strade, controlli, quotaIn, suoni: new Suoni(), mestieri, alberi, vegetazione, case: caseB, campagna, vita };
-  if (vive) mondo.vive = new StradeVive(scene, vive, await modelliVive, animali, { griglia, massimo: qualita === 'alta' ? 28 : 12 });
+  if (vive) mondo.vive = new StradeVive(scene, vive, await modelliVive, animali, { griglia, massimo: PROFILO.animali });
   await attrezziPronti;
   mondo.mani = new AttrezziInMano(scene);
   // banchi e cose per strada vanno nella griglia prima della gente, che cerca subito i suoi percorsi
@@ -406,7 +430,7 @@ async function costruisci() {
   creaZuffa();
   impostaGiornata(giornata.id, { ora });
   impostaComposizione();
-  if (qualita !== 'alta') cielo.dimensioneOmbre(2048, 80);
+  if (PROFILO.leggera) applicaProfilo();
   controlli.movimentoRidotto = movimentoRidotto;
   mappa = new Mappa({ vai: l => { vaiA(l); ui.apri(l); } }, LUOGHI.filter(l => mondoDi(l) === 'citta' && !l.gruppo && dellEpoca(l, EPOCA)), TAPPE.map(t => t.luogo).filter(Boolean));
   mappa.prepara(strade);
@@ -417,6 +441,8 @@ async function costruisci() {
   console.info(`città pronta in ${((performance.now() - t0) / 1000).toFixed(1)} s · lotti ${lotti.length} · borghi ${borghi.length} · oggetti ${cantiere.mesh.length}` +
     (KIT.pezzi ? ` · kit ${(cantiere.triangoliKit / 1e6).toFixed(1)} M triangoli · pozzi ${pozzi.length}` : ' · senza kit'));
   ui.pronto();
+  setTimeout(avvioRiuscito, 20000);
+  if (interrotta) ui.avviso(t('avviso.interrotta'), 12000);
   if (params.has('subito')) entra();
   if (params.has('visita')) apriVisita();
   if (params.get('epoca') === 'oggi') impostaEpoca('oggi');
@@ -475,7 +501,7 @@ async function costruisciCampiMondo(passo, figure, bestie, t0) {
   await passo('Il cielo di gennaio…');
   const cielo = new Cielo(renderer, scene);
   await passo('La piana di Campi…');
-  creaTerreno(scene, 'alta', quotaPianura, false);
+  creaTerreno(scene, qualita, quotaPianura, false);
   creaVegetazione(scene, { pianura: { quota: quotaPianura, libero: 70 }, tentativi: 3000 });
   await passo('Il castello dei Mazzinghi…');
   const griglia = new Griglia();
@@ -492,12 +518,14 @@ async function costruisciCampiMondo(passo, figure, bestie, t0) {
   mondo.abitanti = creaAbitanti();
   impostaGiornata(giornata.id, { ora });
   impostaComposizione();
-  if (qualita !== 'alta') cielo.dimensioneOmbre(2048, 80);
+  if (PROFILO.leggera) applicaProfilo();
   controlli.movimentoRidotto = movimentoRidotto;
   await passo('');
   ricordaDurata((performance.now() - t0) / 1000);
   console.info(`Campi pronto in ${((performance.now() - t0) / 1000).toFixed(1)} s · oggetti ${cantiere.mesh.length}`);
   ui.pronto();
+  setTimeout(avvioRiuscito, 20000);
+  if (interrotta) ui.avviso(t('avviso.interrotta'), 12000);
   if (params.has('subito')) entra();
 }
 
@@ -511,7 +539,7 @@ function creaAbitanti() {
     });
   }
   // con le immagini belle metà gente in più, e una parte resta fra il ponte e il mercato, dove si lavora e si vende (ipotesi)
-  const quanta = params.has('gente') ? +params.get('gente') : Math.round(giornata.gente * (qualita === 'alta' ? 1.5 : 1));
+  const quanta = params.has('gente') ? +params.get('gente') : Math.round(giornata.gente * PROFILO.gente);
   const abitanti = new Abitanti(scene, mondo.strade, mondo.griglia, mondo.quotaIn, {
     modelli,
     animali,
@@ -675,17 +703,36 @@ function impostaComposizione() {
   composer.addPass(new SMAAPass(w * pr, h * pr));
 }
 
+/** Ombre e nuvole secondo la qualità. */
+function applicaProfilo() {
+  mondo.cielo.dimensioneOmbre(PROFILO.ombre, PROFILO.ombreMetri);
+  mondo.cielo.nuvoleAccese(!PROFILO.leggera);          // le nuvole e la loro ombra solo con la qualità alta
+  renderer.shadowMap.autoUpdate = PROFILO.ombreOgni === 1; renderer.shadowMap.needsUpdate = true;
+}
+
+/** Ricarica la pagina nello stesso punto, nella stessa giornata e alla stessa ora. */
+function riapri(cambia = () => {}) {
+  const u = new URL(location.href), c = mondo?.controlli;
+  if (c && !c.volo) u.searchParams.set('da', `${c.pos.x.toFixed(1)},${c.pos.z.toFixed(1)},${c.yaw.toFixed(2)}`);
+  u.searchParams.set('giorno', giornata.id); u.searchParams.set('ora', ora.toFixed(2));
+  if (c?.attivo) u.searchParams.set('subito', '');
+  u.searchParams.delete('scena');
+  cambia(u);
+  location.replace(u);
+}
+
 function cambiaQualita() {
   qualita = qualita === 'alta' ? 'media' : 'alta';
-  renderer.setPixelRatio(qualita === 'alta' ? Math.min(devicePixelRatio, 2) : 1);
-  mondo.cielo.dimensioneOmbre(qualita === 'alta' ? 4096 : 2048, qualita === 'alta' ? 120 : 80);
-  mondo.cielo.nuvoleAccese(qualita === 'alta');          // le nuvole e la loro ombra solo con la qualità alta
+  usaProfilo(qualita);
+  renderer.setPixelRatio(pixelPerPixel());
+  applicaProfilo();
   impostaComposizione();
   return qualita;
 }
 
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  renderer.setPixelRatio(pixelPerPixel());
   renderer.setSize(innerWidth, innerHeight);
   if (composer) impostaComposizione();
 });
@@ -846,11 +893,30 @@ function controllaScioltezza(vero) {
   if (scioltezza.t < 4) return;
   scioltezza.fatto = true;
   const fps = scioltezza.n / scioltezza.t;
-  if (fps < 12 && qualita === 'alta' && !ui.qualitaScelta) {
+  if (fps < 12 && qualita === 'alta' && !preferenzaQualita && !ui.qualitaScelta) {
     cambiaQualita();
     ui.segna('#seg-qualita', 'media');
     ui.avviso(t('avviso.lento'), 7000);
   }
+}
+/**
+ * Con la qualità leggera, se va ancora a scatti si disegnano meno pixel: due
+ * passi al massimo. Se un passo non aiuta (il freno non è la scheda video),
+ * si torna indietro e non si tocca più.
+ */
+const misura = { t: 0, n: 0, prima: 0, fatto: false };
+function adattaPixel(vero) {
+  if (!PROFILO.leggera || misura.fatto) return;
+  if (vero > 0.5) { misura.t = misura.n = 0; return; }        // scheda in secondo piano, o un caricamento
+  misura.t += vero; misura.n++;
+  if (misura.t < 4) return;
+  const fps = misura.n / misura.t;
+  misura.t = misura.n = 0;
+  const cambia = s => { scala = s; renderer.setPixelRatio(pixelPerPixel()); impostaComposizione(); };
+  if (misura.prima && fps < misura.prima * 1.1) { cambia(Math.min(1, scala / 0.8)); misura.fatto = true; return; }
+  if (fps >= 24) { misura.prima = 0; return; }
+  if (scala < 0.7) { misura.fatto = true; return; }
+  misura.prima = fps; cambia(scala * 0.8);
 }
 
 /* La pioggia (collana, src/collana/pioggia.js): dalle impostazioni, per
@@ -867,14 +933,17 @@ function impostaPioggia(on){
 if (ui.pioggia) impostaPioggia(true);
 
 const orologio = new Clock();
-let tHud = 0;
+let tHud = 0, fotogramma = 0;
 function ciclo() {
   requestAnimationFrame(ciclo);
   const vero = orologio.getDelta(), dt = Math.min(0.05, vero);
   if (mondo) {
     const c = mondo.controlli;
     c.aggiorna(dt, Math.min(vero, 0.5));
-    if (c.attivo) controllaScioltezza(vero);
+    if (c.attivo) { controllaScioltezza(vero); adattaPixel(vero); }
+    if (PROFILO.ombreOgni > 1 && fotogramma++ % PROFILO.ombreOgni === 0) renderer.shadowMap.needsUpdate = true;
+    // a piedi, fra le case, i particolari lontani non si vedono: in volo, sulle torri e lungo il fiume sì
+    const oltre = !PROFILO.leggera || c.volo || c.piano ? Infinity : PROFILO.oltre * (MONDO === 'citta' && distanzaFiume(camera.position.x, camera.position.z) < 45 ? 2.5 : 1);
     mondo.cielo.segui(camera.position);
     mondo.cielo.passa(dt);
     pioggia.update(dt, camera);
@@ -888,9 +957,9 @@ function ciclo() {
     mondo.zuffa?.aggiorna(dt, ora);
     if (!mondo.abitanti.nascosti) mondo.quotidiana?.aggiorna(dt, ora, camera.position);
     mondo.abitanti.aggiorna(dt, camera.position);
-    mondo.cantiere.aggiornaLod(camera.position);
+    mondo.cantiere.aggiornaLod(camera.position, oltre);
     mondo.vegetazione?.aggiorna?.(camera.position);
-    mondo.case?.aggiorna(camera.position);
+    mondo.case?.aggiorna(camera.position, camera, oltre * 2);
     mondo.campagna?.aggiorna(camera.position);
     mondo.vita?.aggiorna(camera.position);
     mondo.vive?.aggiorna(dt, camera.position);

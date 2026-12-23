@@ -3,6 +3,7 @@ import {
 } from 'three';
 import { dentroCerchia } from './fondale.js';
 import { VICINO, distanzaFiume, quota } from './terreno.js';
+import { PROFILO } from './qualita.js';
 import { rng } from './rumore.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
@@ -113,7 +114,7 @@ export function creaVegetazione(scene, opz = {}) {
     iF.setColorAt(k, c.setRGB(0.09 + R() * 0.03, 0.14 + R() * 0.03, 0.08 + R() * 0.02));
   });
 
-  for (const im of [iC, iT, iF]) { im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); scene.add(im); }
+  for (const im of [iC, iT, iF]) { im.castShadow = !PROFILO.leggera; im.receiveShadow = true; im.computeBoundingSphere(); scene.add(im); }
   const lod = MODELLI_ALBERI ? new DettaglioAlberi(scene, { iC, iT, iF }, ulivi, cipressi) : null;
   return { ulivi: ulivi.length, cipressi: cipressi.length, aggiorna: c => lod?.aggiorna(c), escludi: r => lod?.escludi(r), lod: Boolean(lod) };
 }

@@ -4,6 +4,11 @@ The city is published continuously from `main`; this file starts in December 202
 
 ## Unreleased
 
+- «Lighter» images are now truly light, for whiteboards, school computers and phones: about a seventh of the triangles, a
+  quarter of the draw calls, half the download and less than half the graphics memory. Same houses, craftspeople, dialogues and
+  trail; fewer passers-by, and detail only close by. High quality is unchanged.
+- Phones always open the lighter city, even from a link that asks for high quality (`?qualita=alta` or `media`); if the browser
+  closed the page while it was opening, the next attempt starts light and says so.
 - For the classroom: a trail through the workshops, 20 or 50 minutes, with a whiteboard view (answer guides and sources on
   request), a student view, a link to share and printable sheets for students and teachers. In Italian and English.
 - Workshops at work on 10 February: weaver, spinner, dyer, baker, innkeeper, carpenter and masons join the cloth

@@ -1,10 +1,11 @@
 import {
   BufferAttribute, DataTexture, LinearMipmapLinearFilter, Mesh,
-  MeshStandardMaterial, NoColorSpace, PlaneGeometry, RGBAFormat, RepeatWrapping
+  MeshStandardMaterial, NoColorSpace, PlaneGeometry, RGBAFormat, RepeatWrapping, Box3, BufferGeometry, Sphere, Vector3
 } from 'three';
 import { Water } from 'three/examples/jsm/objects/Water.js';
 import { distanzaFiume } from './fiume.js';
 import { MAT } from './materiali.js';
+import { PROFILO } from './qualita.js';
 import { STRADE_U } from './uso-strade.js';
 import { GLSL_OMBRA_NUVOLE, uniformiNuvole } from './cielo.js';
 import { fbm, lerp, smooth } from './rumore.js';
@@ -245,6 +246,29 @@ function costruisci(x0, z0, lato, seg, abbassa, conPeso, q = quota, fiume = true
 // nel 1300 la città arriva alla cerchia nuova: il riquadro fine si allarga a 3,3 km (dati/cerchia-1300.js)
 export const VICINO = NEL_1300 ? { x: 215, z: -500, lato: 3300 } : { x: 100, z: -240, lato: 2000 };
 
+/**
+ * Con la qualità leggera il terreno si disegna a riquadri, e quelli fuori
+ * dall'inquadratura si scartano. I vertici restano quelli della maglia intera
+ * (la campagna ne cambia i colori): ogni riquadro ha solo i suoi triangoli.
+ */
+function aRiquadri(mesh, seg, lati = 8) {
+  const g = mesh.geometry, tutti = g.index.array, pos = g.attributes.position;
+  for (let j = 0; j < lati; j++) for (let i = 0; i < lati; i++) {
+    const x0 = Math.floor(seg * i / lati), x1 = Math.floor(seg * (i + 1) / lati), z0 = Math.floor(seg * j / lati), z1 = Math.floor(seg * (j + 1) / lati);
+    const indici = new Uint32Array((x1 - x0) * (z1 - z0) * 6), scatola = new Box3(), p = new Vector3();
+    for (let z = z0; z < z1; z++) indici.set(tutti.subarray((z * seg + x0) * 6, (z * seg + x1) * 6), (z - z0) * (x1 - x0) * 6);
+    for (const k of indici) scatola.expandByPoint(p.fromBufferAttribute(pos, k));
+    const r = new BufferGeometry();
+    for (const [nome, a] of Object.entries(g.attributes)) r.setAttribute(nome, a);
+    r.setIndex(new BufferAttribute(indici, 1));
+    r.boundingSphere = scatola.getBoundingSphere(new Sphere());
+    const m = new Mesh(r, mesh.material);
+    m.receiveShadow = true; m.name = 'terreno';
+    mesh.add(m);
+  }
+  g.setDrawRange(0, 0);
+}
+
 export function creaTerreno(scene, qualita = 'alta', q = quota, fiume = true) {
   const mat = materialeTerreno();
   const seg = Math.round((qualita === 'alta' ? 900 : 540) * Math.min(1.5, VICINO.lato / 2000));
@@ -252,6 +276,7 @@ export function creaTerreno(scene, qualita = 'alta', q = quota, fiume = true) {
   vicino.receiveShadow = true;
   vicino.name = 'terreno';
   scene.add(vicino);
+  if (qualita !== 'alta') aRiquadri(vicino, seg);
   const lontano = new Mesh(costruisci(0, 0, 16000, 200, true, true, q, fiume), mat);
   lontano.receiveShadow = false;
   scene.add(lontano);
@@ -279,7 +304,7 @@ function normaliAcqua(S = 512) {
 
 export function creaAcqua(scene, dirSole) {
   const acqua = new Water(new PlaneGeometry(5000, 5000), {
-    textureWidth: 1024, textureHeight: 1024,
+    textureWidth: PROFILO.leggera ? 512 : 1024, textureHeight: PROFILO.leggera ? 512 : 1024,
     waterNormals: normaliAcqua(),
     sunDirection: dirSole.clone(),
     sunColor: 0xfff4e0,
@@ -292,6 +317,16 @@ export function creaAcqua(scene, dirSole) {
   acqua.material.uniforms.size.value = 2.2;
   acqua.material.uniforms.alpha.value = 1.0;
   acqua.name = 'arno';
+  // il riflesso ridisegna tutta la città. Con la qualità leggera si rifà solo
+  // dove l'acqua si vede: vicino al fiume o dall'alto, un fotogramma sì e uno no
+  const riflesso = acqua.onBeforeRender;
+  let n = 0;
+  acqua.onBeforeRender = function (renderer, scena, camera) {
+    const p = camera.position;
+    if (PROFILO.leggera && n > 0 && ((p.y < quota(p.x, p.z) + 8 && distanzaFiume(p.x, p.z) > 45) || n++ % 2)) return;
+    n ||= 1;
+    riflesso.call(this, renderer, scena, camera);
+  };
   scene.add(acqua);
   return acqua;
 }

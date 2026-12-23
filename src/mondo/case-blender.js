@@ -6,6 +6,7 @@ import { quota } from './terreno.js';
 import { materialeInterno } from './interni-botteghe.js';
 import { bottegaAperta } from './vita-quotidiana.js';
 import { rng } from './rumore.js';
+import { PROFILO } from './qualita.js';
 import { NEL_1300 } from './epoca.js';
 import { EDIFICIO, MONUMENTO } from './griglia.js';
 
@@ -19,7 +20,7 @@ import { EDIFICIO, MONUMENTO } from './griglia.js';
    tutte le case dello stesso tipo si disegnano insieme, per istanze.
 
    Il dettaglio è solo vicino (decisione del 9 novembre 2026: «dettaglio
-   vicino, semplice lontano»): entro VICINO_CASE metri la casa con le
+   vicino, semplice lontano»): entro PROFILO.caseVicine metri la casa con le
    finestre, le imposte, lo sporto e la gronda; più lontano la stessa casa
    semplificata. Le case che da un fianco o dal retro non hanno un vicino (nei
    borghi quasi tutte, in città quelle d'angolo) prendono lì le finestre e,
@@ -30,7 +31,6 @@ import { EDIFICIO, MONUMENTO } from './griglia.js';
    non si caricano restano le case generate.
    ===================================================================== */
 
-const VICINO_CASE = 70;
 let MODELLI = null;          // { nome: { info, parti: { vicino: [{ mat, geo }], chiusa, aperta, lontano, … } } }
 // le parti che si vedono da vicino e quelle da lontano; quelle dei lati, solo se il lato è libero
 const DA_VICINO = ['vicino', 'chiusa', 'aperta', 'fiancoSx', 'fiancoDx', 'retro'];
@@ -176,8 +176,9 @@ export class CaseBlender {
   visibili(on) { this.visibile = on; for (const im of this.mesh) im.visible = on && im.userData.serve && (im.userData.lontano || im.count > 0); }
 
   /** Vicino il dettaglio, lontano il volume: al più due volte al secondo, e solo se ci si è mossi. */
-  aggiorna(cam) {
+  aggiorna(cam, camera, oltre) {
     if (!this.visibile) return;
+    if (PROFILO.leggera) return this.aggiornaLeggera(cam, camera, oltre);
     const ora = performance.now();
     if (this.ultimo && (ora - this.t < 500 || Math.hypot(cam.x - this.ultimo[0], cam.z - this.ultimo[1]) < 5)) return;
     this.t = ora; this.ultimo = [cam.x, cam.z];
@@ -186,7 +187,7 @@ export class CaseBlender {
       // solo le case che passano da vicine a lontane o viceversa; un tipo dove non cambia niente non si tocca
       let cambiato = tutto;
       for (const c of lista) {
-        const vicina = Math.hypot(c.x - cam.x, c.z - cam.z) < VICINO_CASE;
+        const vicina = Math.hypot(c.x - cam.x, c.z - cam.z) < PROFILO.caseVicine;
         const aperta = !this.festa && (this.ora === undefined || bottegaAperta(c.i * 0.618 % 1, this.ora));
         if (aperta !== c.aperta) { c.aperta = aperta; if (vicina) cambiato = true; }
         if (vicina === c.vicina) continue;
@@ -207,6 +208,39 @@ export class CaseBlender {
         if (!im.userData.lontano) im.visible = im.count > 0;
         im.instanceMatrix.needsUpdate = true;
         if (im.instanceColor) im.instanceColor.needsUpdate = true;
+      }
+    }
+  }
+
+  /**
+   * Con la qualità leggera si disegnano solo le case davanti a chi guarda (con
+   * un margine ai lati, per chi si gira) ed entro «oltre» metri; le altre non
+   * passano nemmeno per la scheda video. Quelle vicine tutte, per le ombre.
+   */
+  aggiornaLeggera(cam, camera, oltre = Infinity) {
+    const e = camera.matrixWorld.elements, fx = -e[8], fz = -e[10], piano = Math.hypot(fx, fz), t = performance.now();
+    const giro = Math.atan2(fx, fz), u = this.ultimo;
+    if (u && u.length === 4 && u[3] === oltre && (t - this.t < 100 || (Math.hypot(cam.x - u[0], cam.z - u[1]) < 4 && Math.abs(Math.atan2(Math.sin(giro - u[2]), Math.cos(giro - u[2]))) < 0.12))) return;
+    this.t = t; this.ultimo = [cam.x, cam.z, giro, oltre];
+    // guardando molto in basso o in alto (in volo) si vede tutt'intorno
+    const mezzo = Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect) + 0.35;
+    const coseno = piano < 0.75 || mezzo > 3 ? -2 : Math.cos(mezzo);
+    for (const { parti, lista } of Object.values(this.tipi)) {
+      const usate = Object.entries(parti);
+      for (const [, ims] of usate) for (const im of ims) im.count = 0;
+      for (const c of lista) {
+        const dx = c.x - cam.x, dz = c.z - cam.z, d = Math.hypot(dx, dz), vicina = d < PROFILO.caseVicine;
+        if (!vicina && (d > oltre || (d > 60 && (dx * fx + dz * fz) / (d * piano) < coseno))) continue;
+        const aperta = !this.festa && (this.ora === undefined || bottegaAperta(c.i * 0.618 % 1, this.ora));
+        for (const [p, ims] of usate) {
+          if (DA_LONTANO.includes(p) === vicina || !ha(c, p) || (p === 'aperta' && !aperta) || (p === 'chiusa' && aperta)) continue;
+          for (const im of ims) { im.setMatrixAt(im.count, c.m); im.setColorAt(im.count, this.certo ? BIANCO : c.tinta); im.count++; }
+        }
+      }
+      for (const [, ims] of usate) for (const im of ims) {
+        im.visible = im.count > 0;
+        if (im.userData.lontano) { im.castShadow = false; im.frustumCulled = false; }      // le ombre arrivano a 60 m
+        im.instanceMatrix.needsUpdate = im.instanceColor.needsUpdate = im.visible;
       }
     }
   }

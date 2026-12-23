@@ -1,6 +1,7 @@
 import { BatchedMesh, Color, Float32BufferAttribute } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MAT } from './materiali.js';
+import { PROFILO } from './qualita.js';
 
 /* =====================================================================
    IL KIT EDILIZIO
@@ -53,7 +54,7 @@ export const haKit = nome => Boolean(KIT.pezzi?.[nome]);
 /*
  * Il dettaglio per distanza. Ogni pezzo ha una versione semplificata
  * (nome_lod1: niente smussi, stipiti in un blocco, pochi conci): entro
- * VICINO metri si vede quello pieno, oltre quello semplice. Senza questo
+ * VICINO metri (la metà con la qualità leggera) si vede quello pieno, oltre quello semplice. Senza questo
  * la scheda video disegnerebbe anche le finestre nascoste dietro le
  * facciate: decine di milioni di triangoli. Certi pezzi piccoli, oltre una
  * certa distanza, spariscono del tutto.
@@ -123,15 +124,15 @@ export function costruisciPosature(posature) {
   return { mesh, triangoli };
 }
 
-/** Sceglie il dettaglio di ogni pezzo secondo la distanza da (cx, cy, cz). */
-export function aggiornaLod(mesh, cx, cy, cz) {
-  const d0 = VICINO * VICINO;
+/** Sceglie il dettaglio di ogni pezzo secondo la distanza da (cx, cy, cz); più lontano di «oltre» metri non si disegna. */
+export function aggiornaLod(mesh, cx, cy, cz, oltre = Infinity) {
+  const d0 = PROFILO.kitVicino ** 2, k = d0 / (VICINO * VICINO), d3 = oltre * oltre;
   for (const b of mesh) {
     const L = b.userData.lod;
     if (!L) continue;
     for (let i = 0; i < L.n; i++) {
       const dx = L.x[i] - cx, dy = L.y[i] - cy, dz = L.z[i] - cz, d2 = dx * dx + dy * dy + dz * dz;
-      const s = d2 > L.sp[i] ? 2 : d2 > d0 ? 1 : 0;
+      const s = d2 > L.sp[i] * k || d2 > d3 ? 2 : d2 > d0 ? 1 : 0;
       if (s === L.stato[i]) continue;
       if (s === 2) b.setVisibleAt(i, false);
       else {

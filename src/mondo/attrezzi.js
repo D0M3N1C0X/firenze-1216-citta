@@ -1,5 +1,6 @@
 import { Mesh, MeshStandardMaterial, Quaternion, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { PROFILO } from './qualita.js';
 
 /* =====================================================================
    GLI ATTREZZI IN MANO
@@ -53,7 +54,7 @@ export class AttrezziInMano {
     if (!this.visibile) return;
     const D = new Vector3(), S = new Vector3(), petto = new Vector3(), p = new Vector3(), d = new Vector3(), q = new Quaternion(), t = new Vector3();
     for (const a of this.lista) {
-      const vicino = Math.hypot(a.f.x - cam.x, a.f.z - cam.z) < 55 && a.f.mesh.visible !== false && (!a.f.inMano || a.f.inMano.includes(a.nome));     // f.inMano: che cosa tiene adesso (mondo/vita-quotidiana.js)
+      const vicino = Math.hypot(a.f.x - cam.x, a.f.z - cam.z) < PROFILO.attrezzi && a.f.mesh.visible !== false && (!a.f.inMano || a.f.inMano.includes(a.nome));     // f.inMano: che cosa tiene adesso (mondo/vita-quotidiana.js)
       for (const o of a.oggetti) o.visible = vicino;
       if (!vicino || !a.ossa.RightHand || !a.ossa.LeftHand) continue;
       a.f.mesh.updateWorldMatrix(true, true);

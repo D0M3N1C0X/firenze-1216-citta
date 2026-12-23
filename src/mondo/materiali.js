@@ -21,6 +21,7 @@ import { creaInvecchia } from '../collana/invecchia.js';
    ===================================================================== */
 
 let ANISO = 8;
+let CARTELLA = './texture/';      // con la qualità leggera, le stesse foto a metà lato (strumenti/texture/alleggerisci.py)
 export function impostaAnisotropia(n) { ANISO = n; for (const m of Object.values(MAT)) for (const k of ['map', 'normalMap', 'roughnessMap']) if (m[k]) { m[k].anisotropy = n; m[k].needsUpdate = true; } }
 
 function dataTex(data, S, colore) {
@@ -224,7 +225,7 @@ const SECONDE = {
 async function caricaSeconda(prima, fonti, tex) {
   const { nome, tinta } = SECONDE[prima];
   if (!fonti[nome] || !fonti[prima] || !tex[prima]) return null;
-  const map = await new TextureLoader().loadAsync(`./texture/${nome}/colore.jpg`);
+  const map = await new TextureLoader().loadAsync(`${CARTELLA}${nome}/colore.jpg`);
   map.wrapS = map.wrapT = RepeatWrapping; map.anisotropy = ANISO; map.colorSpace = SRGBColorSpace;
   // le coordinate arrivano già divise per i metri della foto principale: qui il rapporto tra le due
   return { map, scala: tex[prima].dim / (fonti[nome].dimensioni_mm[0] / 1000), tinta: new Color(...tinta) };
@@ -232,7 +233,7 @@ async function caricaSeconda(prima, fonti, tex) {
 
 async function caricaFoto(nome, info) {
   const loader = new TextureLoader();
-  const base = `./texture/${nome}/`;
+  const base = `${CARTELLA}${nome}/`;
   const [map, normalMap, roughnessMap] = await Promise.all(['colore', 'rilievo', 'ruvidita'].map(f => loader.loadAsync(base + f + '.jpg')));
   for (const t of [map, normalMap, roughnessMap]) {
     t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = ANISO; t.colorSpace = NoColorSpace;
@@ -275,6 +276,7 @@ async function generaProcedurali(nomi, S, avanzamento) {
 /** Prepara tutti i materiali: foto dove ci sono, texture generate per il resto. */
 export async function creaMateriali(qualita = 'alta', avanzamento = () => {}) {
   const S = qualita === 'alta' ? 1024 : 512;
+  CARTELLA = qualita === 'alta' ? './texture/' : './texture/leggere/';
   const tex = {};
   let fatti = 0;
   const totale = Object.keys(GENERATORI).length;

@@ -119,6 +119,7 @@ export class Interfaccia {
     this.qualitaScelta = ricordato('qualita', null);          // null: nessuno l'ha mai scelta
     this.qualitaRicordata = this.qualitaScelta || 'alta';
     this.segna('#seg-qualita', this.qualitaRicordata);
+    this.soloLeggera = () => { const b = $('#seg-qualita button[data-v="alta"]'); b.disabled = true; suLingua(() => { b.title = t('imp.soloLeggere'); }); b.title = t('imp.soloLeggere'); $('#nota-qualita').hidden = false; };
 
     addEventListener('keydown', e => {
       if (e.repeat || !this.dentro || (e.target.closest && e.target.closest('input'))) return;

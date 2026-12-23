@@ -1,3 +1,4 @@
+import { AnimationClip } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { NEL_1300 } from './epoca.js';
 import { mapWithConcurrency } from './caricamento.js';
@@ -60,10 +61,14 @@ export async function caricaFigure(ricca = false, avanzamento = () => {}) {
         // (1,65 m invece di 1,45). Le anche: la traslazione registrata vale per
         // lo scheletro di riferimento; su una persona più bassa o più alta va
         // riscalata.
-        const copia = c.clone();
-        copia.tracks = copia.tracks.filter(t => t.name.endsWith('.quaternion') || t.name === 'Hips.position');
-        for (const t of copia.tracks) if (t.name === 'Hips.position') for (let i = 0; i < t.values.length; i++) t.values[i] *= k;
-        clip[c.name] = copia;
+        // Le rotazioni sono le stesse per tutti e si condividono: copiarle per
+        // ogni persona riempiva la memoria.
+        clip[c.name] = new AnimationClip(c.name, c.duration, c.tracks.filter(t => t.name.endsWith('.quaternion') || t.name === 'Hips.position').map(t => {
+          if (t.name !== 'Hips.position') return t;
+          const anche = t.clone();
+          for (let i = 0; i < anche.values.length; i++) anche.values[i] *= k;
+          return anche;
+        }), c.blendMode);
       }
       return { info, scene: gltf.scene, clip, scala: k };
     } catch (error) {

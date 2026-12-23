@@ -4,6 +4,7 @@ import {
 } from 'three';
 import { clone as clonaScheletro } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { rng, smooth } from './rumore.js';
+import { PROFILO } from './qualita.js';
 
 /* =====================================================================
    GLI ABITANTI
@@ -757,18 +758,18 @@ export class Abitanti {
         f.dir += angolo(meta - f.dir) * Math.min(1, dt * 4);
       }
       const d = Math.hypot(f.x - cam.x, f.z - cam.z);
-      const vis = d < 160;
+      const vis = d < PROFILO.genteVista;
       f.mesh.visible = vis;
       if (!vis) continue;
       f.mesh.position.set(f.x, f.yFisso ?? this.quotaIn(f.x, f.z), f.z);
       f.mesh.rotation.y = f.dir;
       if (f.modello) {
-        const ombra = d < 50;
+        const ombra = d < PROFILO.genteOmbra;
         if (ombra !== f.ombra) { f.ombra = ombra; for (const m of f.maglie) m.castShadow = ombra; }
         if (f.statico) { if (d < 45 && (f.gesto || f.conversa || f.attento)) this.muoviSeduto(f, dt); continue; }
         // da lontano si anima meno spesso, ma il tempo non si perde
         f.accum += dt;
-        if (d > 70 && ((this.tempo * 20 + f.sfasa) | 0) % 3) continue;
+        if (d > PROFILO.genteAnimata && ((this.tempo * 20 + f.sfasa) | 0) % 3) continue;
         f.mixer.update(f.accum); f.accum = 0;
         continue;
       }

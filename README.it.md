@@ -26,7 +26,7 @@ npm install
 npm run dev
 ```
 
-Poi aprire http://localhost:5216. Serve una scheda video di fascia alta: il modello è pensato per PC e tablet potenti, non per la LIM.
+Poi aprire http://localhost:5216. Per le immagini più belle serve una scheda video di fascia alta; per LIM, computer di scuola e telefoni ci sono quelle più leggere (Impostazioni, oppure `?qualita=media` nel link).
 
 ## La Firenze di oggi
 

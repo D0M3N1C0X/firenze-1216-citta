@@ -1,9 +1,10 @@
 import {
-  BoxGeometry, BufferGeometry, ExtrudeGeometry, Float32BufferAttribute, Matrix4, Mesh, Path, Shape, Vector3
+  BoxGeometry, BufferAttribute, BufferGeometry, ExtrudeGeometry, Float32BufferAttribute, Matrix4, Mesh, Path, Shape, Vector3
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { MAT, MAT_CERTEZZA } from './materiali.js';
 import { aggiornaLod, costruisciPosature } from './kit.js';
+import { PROFILO } from './qualita.js';
 
 /* =====================================================================
    IL CANTIERE
@@ -26,6 +27,15 @@ import { aggiornaLod, costruisciPosature } from './kit.js';
    ===================================================================== */
 
 const RIQUADRO = 80;   // metri
+// i materiali dei muri e dei tetti si vedono anche da lontano: fanno il profilo della città
+const PROFILO_CITTA = new Set(['conci', 'pietrame', 'intonaco', 'coppi', 'marmo', 'marmoVerde', 'lastre', 'fosso']);
+
+/** Con la qualità leggera le normali dei muri stanno in un byte per asse invece di quattro. */
+function normaliCorte(g) {
+  const n = g.attributes.normal, N = new Int8Array(n.count * 4);
+  for (let i = 0; i < n.count; i++) { N[i * 4] = Math.round(n.getX(i) * 127); N[i * 4 + 1] = Math.round(n.getY(i) * 127); N[i * 4 + 2] = Math.round(n.getZ(i) * 127); }
+  g.setAttribute('normal', new BufferAttribute(N, 4, true));
+}
 
 export class Cantiere {
   constructor() { this.pezzi = new Map(); this.posature = []; this.mesh = []; this.var = ''; this.triangoliKit = 0; }
@@ -59,9 +69,11 @@ export class Cantiere {
       if (uv) for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) + du, uv.getY(i) + dv);
     }
     const n = g.attributes.position.count;
-    const c = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) { c[i * 3] = tinta[0]; c[i * 3 + 1] = tinta[1]; c[i * 3 + 2] = tinta[2]; }
-    g.setAttribute('color', new Float32BufferAttribute(c, 3));
+    const corto = PROFILO.leggera, c = corto ? new Uint8Array(n * 3) : new Float32Array(n * 3);
+    const [r, v, b] = corto ? tinta.map(t => Math.round(Math.min(1, Math.max(0, t)) * 255)) : tinta;
+    for (let i = 0; i < n; i++) { c[i * 3] = r; c[i * 3 + 1] = v; c[i * 3 + 2] = b; }
+    g.setAttribute('color', new BufferAttribute(c, 3, corto));
+    if (corto) normaliCorte(g);
     const p = g.attributes.position;
     const rx = Math.floor(p.getX(0) / RIQUADRO), rz = Math.floor(p.getZ(0) / RIQUADRO);
     const chiave = `${mat}|${livello}|${ombra ? 1 : 0}|${rx}|${rz}|${this.var}`;
@@ -83,8 +95,11 @@ export class Cantiere {
       const [mat, livello, ombra, , , variante] = chiave.split('|');
       const g = mergeGeometries(lista, false);
       for (const x of lista) x.dispose();
+      this.pezzi.set(chiave, null);      // i pezzi fusi si lasciano andare subito, non tutti alla fine
       if (!g) { console.warn('fusione fallita', chiave); continue; }
       g.computeBoundingSphere();
+      // la scheda video ha la sua copia: con la qualità leggera non se ne tiene un'altra in memoria
+      if (PROFILO.leggera) for (const a of Object.values(g.attributes)) a.onUpload(function () { this.array = null; });
       const mesh = new Mesh(g, MAT[mat]);
       mesh.castShadow = ombra === '1';
       mesh.receiveShadow = true;
@@ -104,11 +119,18 @@ export class Cantiere {
     return this.mesh;
   }
 
-  /** Dettaglio dei pezzi del kit secondo la posizione di chi guarda. */
-  aggiornaLod(pos) {
+  /** Dettaglio dei pezzi del kit secondo la posizione di chi guarda; «oltre»: fin dove si disegnano i particolari. */
+  aggiornaLod(pos, oltre = Infinity) {
     if (this.ultimaLod && this.ultimaLod.distanceToSquared(pos) < 4) return;
     (this.ultimaLod ||= pos.clone()).copy(pos);
-    aggiornaLod(this.mesh, pos.x, pos.y, pos.z);
+    aggiornaLod(this.mesh, pos.x, pos.y, pos.z, oltre);
+    if (!PROFILO.leggera) return;
+    // legni, ferri e interni lontani: con i livelli, perché «visible» lo usano già la giornata e la certezza
+    for (const m of this.mesh) {
+      const s = !m.userData.kit && !PROFILO_CITTA.has(m.userData.mat) && m.geometry.boundingSphere;
+      if (!s) continue;
+      if (s.center.distanceTo(pos) - s.radius > oltre) m.layers.disable(0); else m.layers.enable(0);
+    }
   }
 
   /** Mostra i pezzi della giornata: festa (botteghe chiuse) o feriale. */
