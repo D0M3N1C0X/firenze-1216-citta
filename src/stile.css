@@ -108,6 +108,7 @@ svg { width: 22px; height: 22px; flex: 0 0 22px; fill: none; stroke: currentColo
 #barra #linea-tempo button { position: relative; min-height: 40px; border: 0; padding: 4px 10px; font-variant-numeric: tabular-nums; background: var(--vetro); }
 #barra #linea-tempo button[aria-pressed="true"] { background: var(--accento); }
 /* il ritorno al gioco (?gioco): in evidenza nella barra, e sulla carta d'avvio sotto le scelte */
+#b-altro { display: none !important; }
 #barra .torna-gioco { background: var(--carta); color: var(--inchiostro); border-color: transparent; font-weight: 600; }
 #aiuto .al-gioco { font-size: 15px; line-height: 1.45; margin: 14px 2px 0; }
 #aiuto .al-gioco a { color: #7a4f12; font-weight: 600; }
@@ -239,6 +240,10 @@ svg { width: 22px; height: 22px; flex: 0 0 22px; fill: none; stroke: currentColo
   #mappa-piccola { width: 80px; height: 80px; }
   #barra .testo { display: none; }
   #barra button, #barra label { padding: 6px 11px; }
+  /* una riga sola: epoca, racconto, luoghi; il resto dietro «Altri comandi» */
+  #barra #linea-tempo button { padding: 4px 8px; min-height: 44px; }
+  #barra #b-altro { display: flex !important; }
+  #barra:not(.tutta) > :is(.ora, #b-certezza, #b-volo, #b-aiuto, #b-impostazioni) { display: none; }
   #avvio .carta { padding: 24px 20px 18px; }
   .scelte-avvio { grid-template-columns: 1fr; }
   #testata { font-size: 14px; flex-direction: column; gap: 0; }
@@ -280,12 +285,12 @@ svg { width: 22px; height: 22px; flex: 0 0 22px; fill: none; stroke: currentColo
 .trecento-scheda small { display: block; font-size: 13px; color: #4a3e2c; margin-top: 2px; }
 
 /* ------------------------------------------ parlare con gli artigiani */
-#parla {
+#parla, #sali {
   position: fixed; left: 50%; bottom: calc(var(--sopra-barra, 86px) + 8px); transform: translateX(-50%); z-index: 2; min-height: 48px; padding: 10px 20px;
   border: 1px solid rgba(241, 235, 224, 0.35); border-radius: 24px; background: var(--vetro); color: var(--testo); font-family: var(--serif); font-size: 18px; font-weight: 600;
   backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); zoom: var(--zoom);
 }
-#parla kbd { margin-left: 8px; padding: 1px 8px; border: 1px solid currentColor; border-radius: 5px; font: 600 13px system-ui, sans-serif; opacity: 0.75; }
+#parla kbd, #sali kbd { margin-left: 8px; padding: 1px 8px; border: 1px solid currentColor; border-radius: 5px; font: 600 13px system-ui, sans-serif; opacity: 0.75; }
 #dialogo { top: auto; max-height: calc(100vh - var(--sopra-barra, 86px) - 90px); z-index: 4; }
 #dialogo h2 { margin: 0 44px 10px 0; font-family: var(--serif); font-size: 24px; line-height: 1.15; }
 #dialogo .domanda { margin: 0 0 8px; color: #6b5a42; }
@@ -297,7 +302,7 @@ svg { width: 22px; height: 22px; flex: 0 0 22px; fill: none; stroke: currentColo
 #dialogo .domande .fatta { color: #6b5a42; background: transparent; }
 #dialogo .inventato { margin: 12px 0 0; font-size: 13px; color: #6b5a42; }
 #elenco-luoghi .sottotitolo { margin: 8px 0 2px; font-size: 13px; color: #6b5a42; }
-@media (max-width: 640px) { #parla { bottom: calc(var(--sopra-barra, 86px) + 96px); } }
+@media (max-width: 1100px) { #parla, #sali { bottom: calc(var(--sopra-barra, 86px) + 96px); } }
 
 /* ---------------------------------- il percorso tra le botteghe, in classe */
 #percorso { bottom: auto; max-height: calc(100vh - 72px - var(--sopra-barra, 86px)); }

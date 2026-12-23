@@ -17,6 +17,10 @@ The city is published continuously from `main`; this file starts in December 202
 - Open workshops are no longer black inside: a room with beams, a table and shelves, stocked according to the trade.
 - Every street has its own character: mud, puddles and worn walls, washing on lines and poles, handcarts, carts with a
   tethered donkey or mule, barrels, firewood, hens, dogs, pigeons and pigs. Less mud at Easter; carts only on working days.
+- The Amidei tower can be climbed: from the storeroom by ladder to a bedchamber, a hall, the kitchen under the roof and the
+  terrace over the city (button or G key). All of it is a hypothesis, marked as such, and every room has its card.
+- On phones the controls take one row; the others open with «More controls». Streets are easier to see towards evening.
+- The date on the opening card is in the page's language from the start.
 
 ## 0.4.0 — 2026-12-21
 

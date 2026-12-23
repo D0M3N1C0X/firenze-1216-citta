@@ -27,6 +27,9 @@ import { FIUME as C_FIUME, Griglia, PIAZZA, STRADA } from '../src/mondo/griglia.
 import { Cantiere } from '../src/mondo/cantiere.js';
 import { costruisciMonumenti } from '../src/mondo/monumenti.js';
 import { soloIndice } from '../src/mondo/modelli.js';
+import { SALITE } from '../src/mondo/salite.js';
+import { trovaCammino } from '../src/mondo/cammino.js';
+import { STANZE } from '../src/dati/stanze.js';
 import { costruisciCampi } from '../src/mondo/campi.js';
 import { Griglia as G2 } from '../src/mondo/griglia.js';
 import { lottizzaCampi, segnaRecinti, stagioneDi, TIPI_CAMPO } from '../src/mondo/campagna.js';
@@ -128,6 +131,21 @@ for (const l of LUOGHI) {
   const campi = (l.mondo || 'citta') === 'campi';
   const d = campi ? vicinoPercorribile(pianta(l), l.pos[0], l.pos[1]) : vicinoRaggiunto(l.pos[0], l.pos[1]);
   if (d === null) errori.push(`luogo «${l.nome}»: nessun punto ${campi ? 'percorribile' : 'raggiungibile a piedi dall\'ingresso'} entro 40 m da ${l.pos}`);
+}
+
+// i piani alti (mondo/salite.js): ogni scala si prende a piedi, dalla strada fino in cima, e ogni stanza ha la sua scheda in due lingue
+if (!SALITE.length) errori.push('salite: la torre degli Amidei non ha i piani alti');
+for (const s of SALITE) {
+  if (s.scale.length !== s.piani.length) errori.push(`salita ${s.nome}: ${s.scale.length} scale per ${s.piani.length} piani`);
+  if (!griglia.percorribile(...s.scale[0]) || !aPiedi(...s.scale[0])) errori.push(`salita ${s.nome}: la prima scala non si raggiunge dalla strada`);
+  s.piani.forEach((p, k) => {
+    for (const q of [s.scale[k], s.scale[k + 1]]) if (q && !p.griglia.percorribile(...q)) errori.push(`salita ${s.nome}, ${p.id}: non si sta in piedi accanto alla scala (${q.map(v => v.toFixed(1))})`);
+    if (s.scale[k + 1] && !trovaCammino(p.griglia, s.scale[k], s.scale[k + 1])) errori.push(`salita ${s.nome}, ${p.id}: non si va da una scala all'altra`);
+    const st = STANZE[p.id];
+    if (!st) errori.push(`salita ${s.nome}: la stanza ${p.id} non ha una scheda`);
+    else if (!st.fonti.length || ['nome', 'testo', 'luogo', 'forma'].some(c => !st.en[c])) errori.push(`stanza ${p.id}: scheda incompleta`);
+  });
+  console.log(`salita ${s.nome}: ${s.piani.map(p => p.id).join(', ')}`);
 }
 
 const ids = new Set(LUOGHI.map(l => l.id));

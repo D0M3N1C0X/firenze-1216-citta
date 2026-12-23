@@ -9,6 +9,7 @@ import { torre } from './edifici.js';
 import { NEL_1300, TETTO_TORRI } from './epoca.js';
 import { MONUMENTO, PIAZZA, PONTE, STRADA } from './griglia.js';
 import { INDICE, MODELLI, posaModello } from './modelli.js';
+import { registraSalita } from './salite.js';
 import { LIVELLO_ACQUA, distanzaFiume, quota } from './terreno.js';
 import { rng } from './rumore.js';
 
@@ -609,6 +610,8 @@ export function costruisciMonumenti(cant, griglia) {
       const S = sistemaLocale(fx, fz, ni[0], ni[1]);
       const yp = A.pavimento ? quotaMassima(S, 0, A.W, -A.D, 0) : quota(O.cx, O.cz);
       posaModello(cant, 'amidei', matriceLotto(fx, yp, fz, ni[0], ni[1]), 'dedotto');
+      // i solai, le scale e i mobili sono un'ipotesi: un modello a parte, con il suo livello (dati/stanze.js)
+      if (MODELLI.amidei_interno) { posaModello(cant, 'amidei_interno', matriceLotto(fx, yp, fz, ni[0], ni[1]), 'ipotesi'); registraSalita('amidei', S, A, yp); }
       griglia.poligono(t.punti, MONUMENTO);
       griglia.rettangolo(O.cx, O.cz, O.ux, O.uz, O.a, O.b, (i, j) => { griglia.c[j * griglia.n + i] = MONUMENTO; });
       apriInterno(griglia, S, A, yp, 'amidei', false);

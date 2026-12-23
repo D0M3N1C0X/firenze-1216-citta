@@ -156,9 +156,11 @@ export class Cielo {
     if (this.envRT) this.envRT.dispose();
     this.envRT = this.pmrem.fromScene(this.envScene, 0.02);
     this.scene.environment = this.envRT.texture;
-    // con il sole basso il cielo rischiara meno: le ombre lunghe restano scure; a mezzogiorno la luce è più piatta
-    this.scene.environmentIntensity = lerp(0.36, 0.85, alto) * this.forzaCielo;
-    this.rimbalzo.intensity = lerp(0.65, 1.4, alto);
+    // con il sole basso il cielo rischiara meno, a mezzogiorno la luce è più piatta. Finché il sole è sopra
+    // l'orizzonte però l'occhio si abitua: nelle vie in ombra si deve vedere dove si cammina (23 dicembre 2026)
+    const giorno = smooth(-0.09, 0.05, el);
+    this.scene.environmentIntensity = lerp(lerp(0.36, 0.7, giorno), 0.85, alto) * this.forzaCielo;
+    this.rimbalzo.intensity = lerp(lerp(0.65, 1.7, giorno), 1.4, alto);
   }
 
   /** Nuvole e loro ombra: solo con la qualità alta. */

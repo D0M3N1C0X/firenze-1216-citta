@@ -3,7 +3,7 @@
 #
 #   blender -b -Y --python monumenti.py -- [nomi...] [tavola]
 #
-# nomi: amidei, marte, ponte, chiesa, porta (senza nomi: tutti). Scrive
+# nomi: amidei, amidei_interno, marte, ponte, chiesa, porta (senza nomi: tutti). Scrive
 # ../../public/monumenti/<nome>.glb. Le misure che devono combaciare con
 # la città (asse del ponte, impronta della torre, posto di Marte) vengono
 # da parametri.json, scritto da scripts/parametri-monumenti.mjs.
@@ -151,13 +151,97 @@ def tetto_padiglione(P, x0, x1, y0, y1, z, h, gronda=0.5, m='coppi'):
 
 
 # ============================================================ amidei
+# I piani in cui si entra (FONTI.md, § 9): quota del pavimento di ogni stanza.
+# Le scale stanno contro il muro di fondo, una a sinistra e una a destra, così
+# a ogni piano si attraversa la stanza per salire ancora.
+TERRA, CAMERA, SALA, CUCINA, TERRAZZA = 0.0, 5.08, 9.9, 31.4, 36.0
+STANZE_FINESTRE = (7.2, 11.4, 32.4)
+BOTOLA_SX, BOTOLA_DX = 2.1, 5.9
+SFIATO = (3.85, 4.65, -5.7, -4.9)
+
+
+def botola(x, D, t=1.3):
+    return (x - 0.5, x + 0.5, -D + t, -D + t + 0.95)
+
+
+def piastra(P, x0, x1, y0, y1, z0, z1, fori, m):
+    """Un piano orizzontale con fori rettangolari (x0, x1, y0, y1)."""
+    xs = sorted({x0, x1, *[v for f in fori for v in f[:2]]}); ys = sorted({y0, y1, *[v for f in fori for v in f[2:]]})
+    for ya, yb in zip(ys, ys[1:]):
+        inizio = None
+        for xa, xb in list(zip(xs, xs[1:])) + [(x1, None)]:
+            pieno = xb is not None and not any(f[0] < (xa + xb) / 2 < f[1] and f[2] < (ya + yb) / 2 < f[3] for f in fori)
+            if pieno and inizio is None: inizio = xa
+            if not pieno and inizio is not None: P.blocco(inizio, xa, z0, z1, ya, yb, m, smusso=0); inizio = None
+
+
+def solaio(P, W, D, z, fori, t=1.3):
+    """Travi e tavole; z è la quota su cui si cammina."""
+    piastra(P, t, W - t, -D + t, -t, z - 0.08, z, fori, 'legno')
+    y = -t - 0.45
+    while y > -D + t + 0.1:
+        tagli = [f for f in fori if f[2] < y + 0.11 and f[3] > y - 0.11]
+        a = t
+        for f in sorted(tagli): P.blocco(a, f[0], z - 0.33, z - 0.08, y - 0.11, y + 0.11, 'legnoScuro', smusso=0.01); a = f[1]
+        P.blocco(a, W - t, z - 0.33, z - 0.08, y - 0.11, y + 0.11, 'legnoScuro', smusso=0.01)
+        y -= 0.95
+
+
+def amidei_interno():
+    """L'interno della torre, tutto ipotesi (FONTI.md, § 9): un locale per
+    piano, collegati da botole e scale a pioli; armi e provviste al piano
+    terra, la camera, la sala, la cucina all'ultimo piano (il fumo esce dal
+    tetto), la terrazza. Fra la sala e la cucina ci sono altri piani, che non
+    si visitano: lì resta il buio."""
+    W, D, t = PAR['amidei']['W'], PAR['amidei']['D'], 1.3
+    P = K.Pezzo('amidei_interno')
+    fondo, dx = -D + t, W - t
+    metti = lambda che, x, y, rot=0.0, z=0.0: AR.posa(P, che, x, y, rot, z=z, K=K)
+    sx_, dx_ = botola(BOTOLA_SX, D), botola(BOTOLA_DX, D)
+    P.blocco(t, dx, -0.12, 0.0, fondo, -t, 'lastre', smusso=0)
+    solaio(P, W, D, CAMERA, [dx_]); solaio(P, W, D, SALA, [sx_]); solaio(P, W, D, 14.3, [dx_])
+    P.blocco(t, dx, 14.32, CUCINA - 0.34, fondo, -t, 'scuro', smusso=0)
+    solaio(P, W, D, CUCINA, [dx_]); solaio(P, W, D, TERRAZZA - 0.35, [sx_, SFIATO])
+    # le scale sporgono di 90 cm dalla botola, per tenersi salendo
+    for x, da, a in ((BOTOLA_DX, TERRA, CAMERA + 0.9), (BOTOLA_SX, CAMERA, SALA + 0.9), (BOTOLA_DX, SALA, 14.32),
+                     (BOTOLA_DX, CUCINA - 0.33, CUCINA + 0.9), (BOTOLA_SX, CUCINA, TERRAZZA + 0.9)):
+        metti(AR.scala_pioli(alta=a - da, incl=0.18), x, fondo, math.pi, da)
+    # piano terra: armi e provviste
+    metti(AR.rastrelliera(n=5, larg=1.8), W / 2 - 0.6, fondo, math.pi)
+    for col, y in (('drappo', -3.6), ('intonaco', -4.9), ('drappoBlu', -6.2)): metti(AR.scudo(col), t, y, math.pi / 2, 2.0)
+    metti(AR.mazza(), t + 0.07, -7.3)
+    metti(AR.cassone(), dx - 0.3, -3.3, -math.pi / 2); metti(AR.cassone(lun=1.3), dx - 0.3, -5.1, -math.pi / 2)
+    metti(AR.botte(), 2.1, fondo + 0.55); metti(AR.botte(in_piedi=True), 1.75, fondo + 1.6)
+    metti(AR.lucerna(), t, -2.0, math.pi / 2, 2.5); metti(AR.lucerna(), dx, -6.8, -math.pi / 2, 2.5)
+    # la camera
+    metti(AR.letto(), dx - 1.05, -3.4, -math.pi / 2, CAMERA)
+    metti(AR.cassone(lun=1.4), t + 0.32, -3.2, math.pi / 2, CAMERA); metti(AR.panca(lun=1.8), W / 2, -t - 0.25, 0, CAMERA)
+    metti(AR.drappo(larg=2.2, alto=1.9), t, -5.9, math.pi / 2, CAMERA + 0.7); metti(AR.lucerna(), dx, -5.6, -math.pi / 2, CAMERA + 1.9)
+    # la sala: la tavola sui cavalletti, le panche, gli scudi
+    metti(AR.tavola(lun=3.0), 4.1, -4.6, math.pi / 2, SALA); metti(AR.apparecchia(3.0, 0.8, 0.76, 6), 4.1, -4.6, math.pi / 2, SALA)
+    for x in (3.35, 4.85): metti(AR.panca(lun=2.6), x, -4.6, math.pi / 2, SALA)
+    metti(AR.scudo('drappoBlu'), t, -3.0, math.pi / 2, SALA + 1.7); metti(AR.scudo('drappo'), t, -7.2, math.pi / 2, SALA + 1.7)
+    metti(AR.drappo(larg=1.8, alto=2.0, colore='drappoBlu'), dx, -3.0, -math.pi / 2, SALA + 0.8)
+    metti(AR.cassone(), dx - 0.3, -7.2, -math.pi / 2, SALA); metti(AR.lucerna(), t, -5.1, math.pi / 2, SALA + 1.9)
+    # la cucina
+    metti(AR.focolare(), 4.25, -5.3, 0, CUCINA); metti(AR.tavola(lun=1.7, larg=0.6, tovaglia=False), dx - 0.36, -3.0, math.pi / 2, CUCINA)
+    metti(AR.brocche(), dx - 0.36, -3.0, math.pi / 2, CUCINA + 0.76); metti(AR.botte(in_piedi=True), t + 0.42, -2.0, 0, CUCINA)
+    metti(AR.legna(), t + 0.4, -5.4, math.pi / 2, CUCINA); metti(AR.panca(lun=1.5), 4.25, -7.0, 0, CUCINA)
+    # la terrazza: il bordo dello sfiato e il coperchio della botola, aperto
+    a, b, c, d = SFIATO
+    for x0, x1, y0, y1 in ((a - 0.2, b + 0.2, c - 0.2, c), (a - 0.2, b + 0.2, d, d + 0.2), (a - 0.2, a, c, d), (b, b + 0.2, c, d)):
+        P.blocco(x0, x1, TERRAZZA, TERRAZZA + 0.3, y0, y1, 'conci', smusso=0.01)
+    P.blocco(sx_[1] + 0.03, sx_[1] + 1.03, TERRAZZA, TERRAZZA + 0.05, sx_[2], sx_[3], 'legno', smusso=0.005)
+    return P.crea()
+
+
 def amidei():
     """La torre degli Amidei (oggi via Por Santa Maria 9r–11r).
     Documentato: filaretto di pietraforte, due porte al piano terra con
     doppia ghiera (arco ribassato sotto, acuto sopra), due protomi di leone
     in marmo bianco sopra le porte, finestre a tutto sesto, buche pontaie
     con mensole. Ipotesi: l'altezza nel 1216 (fu abbassata nel Duecento),
-    i merli, i beccatelli del ballatoio."""
+    i merli, la terrazza, i beccatelli del ballatoio, la fila di finestre in alto."""
     A = PAR['amidei']
     W, D, H, t = A['W'], A['D'], 36.0, 1.3
     P = K.Pezzo('amidei')
@@ -168,7 +252,7 @@ def amidei():
     for cx in porte:
         fori.append(arco_punti(cx, zp, wp, 'ribassato', freccia=0.32, n=12))
     # finestre a tutto sesto, una per piano, alternate
-    piani = [7.2, 11.4, 15.6, 19.8, 24.0, 28.2]
+    piani = [7.2, 11.4, 15.6, 19.8, 24.0, 28.2, 32.4]
     fin = []
     for k, z in enumerate(piani):
         xs = [W / 2] if k % 2 else [W * 0.3, W * 0.7]
@@ -208,6 +292,9 @@ def amidei():
         arco = [(px, pz + z) for px, pz in arco_punti(x, 1.15, 0.75, 'tondo', n=10)][2:]
         conci_arco(P, arco, 0.22, -t, 0.035)
         P.blocco(x - 0.5, x + 0.5, z - 0.1, z + 0.015, -0.35, 0.08, 'conci', smusso=0.012)
+        if z in STANZE_FINESTRE:                              # le stanze in cui si entra: scuri aperti contro la spalletta
+            for sx in (-1, 1): P.blocco(min(x + sx * 0.375, x + sx * 0.335), max(x + sx * 0.375, x + sx * 0.335), z + 0.02, z + 1.15, -1.0, -0.62, 'legnoScuro', smusso=0.004)
+            continue
         K.anta(P, x - 0.375, x, z, z + 1.5, -0.62, -0.58, arco=(x, z + 1.15, 0.375))
         K.anta(P, x, x + 0.375, z, z + 1.5, -0.62, -0.58, arco=(x, z + 1.15, 0.375))
     # buche pontaie con la mensolina sotto, in file
@@ -236,32 +323,8 @@ def amidei():
             me.transform(mat)
             P._bm(m).from_mesh(me)
             bpy.data.meshes.remove(me)
-    # --- l'interno del piano terra (ipotesi): pavimento di lastre, solaio di
-    # travi e tavole, una botola con la scala a pioli; le armi alla parete,
-    # i cassoni, le botti. Sopra il solaio, il buio dei piani alti
-    SOL = 5.0
-    P.blocco(t, W - t, -0.12, 0.0, -D + t, -t, 'lastre', smusso=0)
-    yb = -t - 0.45
-    while yb > -D + t:
-        P.blocco(t, W - t, SOL - 0.25, SOL, yb - 0.11, yb + 0.11, 'legnoScuro', smusso=0.01)
-        yb -= 0.95
-    P.blocco(t, W - t, SOL, SOL + 0.08, -D + t, -t, 'legno', smusso=0)
-    P.blocco(5.4, 6.4, SOL - 0.005, SOL + 0.001, -D + t, -D + t + 0.95, 'scuro', smusso=0)      # la botola
-    P.blocco(t, W - t, SOL + 0.1, H - 0.4, -D + t, -t, 'scuro', smusso=0)
-    AR.posa(P, AR.scala_pioli(alta=SOL + 0.1, incl=0.18), 5.9, -D + t, math.pi, K=K)
-    AR.posa(P, AR.rastrelliera(n=5, larg=1.8), W / 2 - 0.6, -D + t, math.pi, K=K)
-    AR.posa(P, AR.scudo('drappo'), t, -3.6, math.pi / 2, z=2.0, K=K)
-    AR.posa(P, AR.scudo('intonaco'), t, -4.9, math.pi / 2, z=2.0, K=K)
-    AR.posa(P, AR.scudo('drappoBlu'), t, -6.2, math.pi / 2, z=2.0, K=K)
-    AR.posa(P, AR.mazza(), t + 0.07, -7.3, 0.0, z=0.0, K=K)
-    AR.posa(P, AR.cassone(), W - t - 0.3, -3.3, -math.pi / 2, K=K)
-    AR.posa(P, AR.cassone(lun=1.3), W - t - 0.3, -5.1, -math.pi / 2, K=K)
-    AR.posa(P, AR.botte(), 2.1, -D + t + 0.55, 0.0, K=K)
-    AR.posa(P, AR.botte(in_piedi=True), 1.75, -D + t + 1.6, 0.0, K=K)
-    AR.posa(P, AR.lucerna(), t, -2.0, math.pi / 2, z=2.5, K=K)
-    AR.posa(P, AR.lucerna(), W - t, -6.8, -math.pi / 2, z=2.5, K=K)
-    # coronamento: merli guelfi e tetto basso a padiglione (ipotesi)
-    P.blocco(-0.05, W + 0.05, H - 0.35, H, -D - 0.05, 0.05, 'conci', smusso=0.01)
+    # coronamento: merli guelfi intorno a una terrazza di lastre, con la botola e lo sfiato del focolare (ipotesi)
+    piastra(P, -0.05, W + 0.05, -D - 0.05, 0.05, H - 0.35, H, [botola(BOTOLA_SX, D), SFIATO], 'conci')
     passo = 1.15
     # merli: davanti e dietro per tutta la larghezza, sui fianchi tra i due
     for (x0, y0, x1, y1) in ((0, -0.7, W, 0), (0, -D, W, -D + 0.7), (0, -D + 0.9, 0.7, -0.9), (W - 0.7, -D + 0.9, W, -0.9)):
@@ -271,7 +334,6 @@ def amidei():
             if b2 - a < 0.2: continue
             if x1 - x0 >= y1 - y0: P.blocco(x0 + a, x0 + b2, H, H + 1.25, y0, y1, 'conci')
             else: P.blocco(x0, x1, H, H + 1.25, y0 + a, y0 + b2, 'conci')
-    tetto_padiglione(P, 0.8, W - 0.8, -D + 0.8, -0.8, H - 0.1, 1.6, gronda=0.1)
     ob = P.crea()
     scala_uv(ob, 2.2)                                       # filaretto: conci piccoli e regolari
     return ob
@@ -279,10 +341,20 @@ def amidei():
 
 def amidei_posa():
     """Dove si cammina dentro la torre e che cosa ingombra: rettangoli
-    [x0, x1, y0, y1] nelle coordinate del modello (y negativa verso il retro)."""
+    [x0, x1, y0, y1] nelle coordinate del modello (y negativa verso il retro).
+    «piani»: le stanze sopra il piano terra, dal basso; «scale»: per ogni
+    rampa il punto da cui si prende, uguale sotto e sopra."""
     A_ = PAR['amidei']; W, D, t = A_['W'], A_['D'], 1.3
     cx, wp = W * 0.27, 1.7
+    dentro, scala = [t + 0.05, W - t - 0.05, -D + t + 0.05, -t - 0.05], lambda x: [x - 0.35, x + 0.35, -D + t, -D + t + 1.05]
+    sx_, dx_ = list(botola(BOTOLA_SX, D)), list(botola(BOTOLA_DX, D))
+    a, b, c, d = SFIATO
     return dict(
+        scale=[[BOTOLA_DX, -D + t + 1.65], [BOTOLA_SX, -D + t + 1.65], [BOTOLA_DX, -D + t + 1.65], [BOTOLA_SX, -D + t + 1.65]],
+        piani=[dict(id='camera', y=CAMERA, pavimento=[dentro], ostacoli=[dx_, scala(BOTOLA_SX), [W - t - 2.1, W - t, -4.2, -2.6], [t, t + 0.62, -3.95, -2.45], [W / 2 - 0.95, W / 2 + 0.95, -t - 0.42, -t]]),
+               dict(id='sala', y=SALA, pavimento=[dentro], ostacoli=[sx_, scala(BOTOLA_DX), [3.2, 5.0, -6.15, -3.05], [W - t - 0.62, W - t, -8.0, -6.4]]),
+               dict(id='cucina', y=CUCINA, pavimento=[dentro], ostacoli=[dx_, scala(BOTOLA_SX), [3.55, 4.95, -6.0, -4.6], [W - t - 0.7, W - t, -3.9, -2.1], [t, t + 0.78, -2.4, -t], [t, t + 0.8, -6.2, -4.6], [3.45, 5.05, -7.18, -6.82]]),
+               dict(id='terrazza', y=TERRAZZA, pavimento=[[0.75, W - 0.75, -D + 0.75, -0.75]], ostacoli=[sx_, [sx_[0], sx_[1], -D, sx_[2]], [a - 0.2, b + 0.2, c - 0.2, d + 0.2]])],
         pavimento=[[t + 0.2, W - t - 0.2, -D + t + 0.2, -t], [cx - wp / 2 + 0.25, cx + wp / 2 - 0.15, -t - 0.05, 0.4]],
         ostacoli=[[W - t - 0.65, W - t, -6.0, -2.4], [t, 2.75, -D + t, -D + t + 2.0], [W / 2 - 1.6, W / 2 + 0.4, -D + t, -D + t + 0.35],
                   [5.5, 6.3, -D + t, -D + t + 1.05], [cx - wp / 2, cx - wp / 2 + 0.2, -t - 1.75, -t]])
@@ -1301,7 +1373,7 @@ def tavola(ob, nome, dist=None, alto=0.35, lato=0.5):
     bpy.data.objects.remove(cam, do_unlink=True)
 
 
-COSTRUTTORI = {'amidei': amidei, 'marte': marte, 'ponte': ponte, 'chiesa': chiesa, 'porta': porta, 'battistero': battistero,
+COSTRUTTORI = {'amidei': amidei, 'amidei_interno': amidei_interno, 'marte': marte, 'ponte': ponte, 'chiesa': chiesa, 'porta': porta, 'battistero': battistero,
                'santa_reparata': santa_reparata, 'campi': campi}
 POSA = {'amidei': lambda: dict({k: PAR['amidei'][k] for k in ('fronte', 'W', 'D')}, **amidei_posa()),
         'campi': lambda: campi_posa(),

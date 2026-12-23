@@ -19,6 +19,9 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const evidenzia = s => esc(s).replace(/\[da verificare[^\]]*\]/g, m => `<span class="verifica">${m}</span>`);
 
+// i rimandi del copione alla schermata seguente («… → IV1») servono al gioco, non a chi legge
+const senzaRimandi = p => p.replace(/\s*→\s*[IVP]+\d[a-z]?\s*$/, '');
+
 const ATTI = { P: 'Prologo', I: 'Atto I', II: 'Atto II', III: 'Atto III', IV: 'Atto IV' };
 const atto = id => ATTI[id.match(/^[A-Z]+/)[0]] || '';
 
@@ -95,7 +98,7 @@ export class Racconto {
       ${t('racconto.solo') ? `<p class="nella-citta" lang="en">${esc(t('racconto.solo'))}</p>` : ''}
       ${rami}
       <p class="dove">${esc(quando)}</p>
-      ${c.testo.map(p => `<p>${esc(p)}</p>`).join('')}
+      ${c.testo.map(p => `<p>${esc(senzaRimandi(p))}</p>`).join('')}
       ${s.fuori ? `<p class="nella-citta"><b>Fuori dalla città.</b> ${evidenzia(s.fuori)}</p>` : ''}
       ${s.adattamento ? `<p class="nella-citta"><b>Nella città.</b> ${evidenzia(s.adattamento)}</p>` : ''}
       ${c.testimoni ? `<h3>I testimoni</h3><ul class="scelte">${c.testimoni.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}

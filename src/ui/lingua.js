@@ -121,6 +121,15 @@ const PAROLE = {
   'avviso.cielo': ['Lì non c\'è una strada: tocca un punto della strada, o la facciata di una casa per andarci davanti.', 'There is no street there: tap a point of the street, or a house front to walk up to it.'],
   'avviso.lontano': ['È lontano: per arrivarci prima usa «Vai a…» o «Dall\'alto».', 'It is far away: to get there sooner use «Go to…» or «From above».'],
   'avviso.muro': ['Da qui a piedi non ci si arriva: forse è dietro un muro o dall\'altra parte del fiume.', 'You cannot walk there from here: it may be behind a wall or across the river.'],
+  'salire.su.camera': ['Sali nella camera', 'Climb to the bedchamber'],
+  'salire.su.sala': ['Sali nella sala', 'Climb to the hall'],
+  'salire.su.cucina': ['Sali fino alla cucina, in cima', 'Climb to the kitchen, at the top'],
+  'salire.su.terrazza': ['Sali sulla terrazza', 'Climb to the terrace'],
+  'salire.giu.cucina': ['Scendi in cucina', 'Go down to the kitchen'],
+  'salire.giu.sala': ['Scendi fino alla sala', 'Go down to the hall'],
+  'salire.giu.camera': ['Scendi nella camera', 'Go down to the bedchamber'],
+  'salire.giu.terra': ['Scendi al piano terra', 'Go down to the ground floor'],
+  'salire.passaggio': ['Hai passato altri solai, rimasti al buio: non sappiamo che cosa ci fosse.', 'You have passed more floors, left dark: we do not know what was there.'],
   'dialogo.titolo': ['Parla con un artigiano', 'Talk to a craftsperson'],
   'dialogo.parla': ['Parla: {chi}', 'Talk: {chi}'],
   'dialogo.chiudi': ['Saluta e vai', 'Say goodbye'],
@@ -204,6 +213,7 @@ const PAROLE = {
   'oggi.errore': ['La Firenze di oggi non si è potuta costruire: resti nel {e}.', 'Today\'s Florence could not be built: you stay in {e}.'],
   'mappa.chiudi': ['Chiudi la pianta', 'Close the plan'],
   'racconto.solo': ['', 'The scenes of the game are in Italian for now.'],
+  'barra.altro': ['Altri comandi', 'More controls'],
   'aiuto.gioco': ['Per la classe c\'è anche <a href="./gioco/" target="_blank" rel="noopener">il gioco «Cosa fatta capo ha»</a>, da fare insieme alla LIM: ogni scena ha un pulsante che apre qui il suo luogo.', 'For the classroom there is also <a href="./gioco/" target="_blank" rel="noopener">the game «Cosa fatta capo ha»</a>, played together on the interactive whiteboard: each scene has a button that opens its place here. The game is in Italian for now.'],
   'gioco.torna': ['Torna al gioco', 'Back to the game'],
   'gioco.torna.t': ['Chiude la città e torna alla schermata del gioco', 'Closes the city and goes back to the game screen'],
@@ -246,7 +256,7 @@ export const fase = f => (lingua === 'en' ? FASI_EN[f] || f : f);
 /** La scheda di un luogo nella lingua della pagina: { nome, testo, luogo, forma } (le note dei due livelli). */
 export function scheda(l) {
   if (lingua === 'en') {
-    const e = l.porta ? portaEN(l.porta) : LUOGHI_EN[l.id];
+    const e = l.en || (l.porta ? portaEN(l.porta) : LUOGHI_EN[l.id]);
     if (e) return e;
   }
   return { nome: l.nome, testo: l.testo, luogo: l.luogo.nota, forma: l.forma.nota };

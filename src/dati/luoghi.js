@@ -66,7 +66,7 @@ export const LUOGHI = [
     pos: [15, -61], raggio: 10,
     luogo: { livello: 'dedotto', nota: 'la torre che oggi porta il nome degli Amidei; i congiurati si riunirono «in casa gli Amidei da Santo Stefano» (Villani; Faini p. 11)' },
     forma: { livello: 'dedotto', nota: 'porte a doppia ghiera, leoni di marmo, filaretto e finestre dalla torre di oggi, ricostruita sulle fotografie dopo il 1944; l\'altezza del 1216 è un\'ipotesi' },
-    testo: 'È uno dei punti fermi del modello: l\'impronta viene dalla torre di oggi, in via Por Santa Maria. Nel 1216 le torri potevano essere molto più alte di adesso. Furono mozzate dal governo del Primo Popolo intorno al 1250, a 50 braccia, circa 29 metri [da verificare]. L\'altezza che vedi è quindi un\'ipotesi.',
+    testo: 'È uno dei punti fermi del modello: l\'impronta viene dalla torre di oggi, in via Por Santa Maria. Nel 1216 le torri potevano essere molto più alte di adesso. Furono mozzate dal governo del Primo Popolo intorno al 1250, a 50 braccia, circa 29 metri [da verificare]. L\'altezza che vedi è quindi un\'ipotesi. Si può entrare dalla porta di sinistra e salire, una scala dopo l\'altra, fino in cima: le stanze sono ricostruite per somiglianza, e ognuna dice che cosa non sappiamo.',
     fonti: [
       'G. Villani, Nuova Cronica VI, 38, citato da Faini p. 11',
       'Pseudo-Brunetto: l\'agguato preparato in casa Amidei (Faini p. 15)',

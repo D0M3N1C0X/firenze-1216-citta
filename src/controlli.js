@@ -34,6 +34,7 @@ export class Controlli {
     this.yLiscia = null; this.passo = 0;
     this.movimentoRidotto = false;
     this.percorso = null;          // i punti verso cui si cammina da soli
+    this.piano = null;             // la stanza ai piani alti in cui si è (mondo/salite.js)
     this.voloVerso = null;         // in volo: il punto sopra cui si va
     this.punt = new Map();         // dita e mouse premuti
     this.raggio = new Raycaster();
@@ -113,16 +114,31 @@ export class Controlli {
   }
 
   colloca(x, z, yaw = 0, pitch = 0) {
-    this.ferma();
+    this.ferma(); this.esciPiano();
     this.pos.set(x, 0, z); this.yaw = yaw; this.pitch = pitch; this.yLiscia = null;
     if (this.volo) this.pos.y = Math.max(this.pos.y, 60);
   }
 
   impostaVolo(on) {
     this.ferma();
+    if (on) this.esciPiano();
     this.volo = on;
     if (on) this.pos.y = Math.max(this.camera.position.y + 25, 45);
     else this.yLiscia = null;
+  }
+
+  /** Si cammina in una stanza ai piani alti: la sua griglia e la sua quota al posto di quelle della città. */
+  impostaPiano(piano) {
+    this.esciPiano();
+    this.piano = piano; this.aTerra = { griglia: this.griglia, quotaIn: this.quotaIn };
+    this.griglia = piano.griglia; this.quotaIn = piano.quotaIn; this.yLiscia = null;
+  }
+
+  /** Si torna alla pianta della città; chi chiama colloca l'osservatore in un punto dove si può stare. */
+  esciPiano() {
+    if (!this.piano) return;
+    this.piano = null; this.yLiscia = null;
+    Object.assign(this, this.aTerra);
   }
 
   /** Smette di andare da solo verso un punto. */

@@ -16,11 +16,11 @@ import { PALIZZATA_1300, RIEMPIMENTO_1300, componiStrade1300, lottiBorghi1300 } 
 import { costruisciMonumenti1300 } from './mondo/monumenti-1300.js';
 import { ORA_ZUFFA, Zuffa } from './mondo/zuffa.js';
 import { TRACCIATO, dentroTracciato } from './dati/cerchia.js';
+import { COPIONE } from './dati/copione.js';
 import { LUOGHI, dellEpoca } from './dati/luoghi.js';
 import { GIORNATA_PREDEFINITA, GIORNATE } from './dati/giornate.js';
 import { SCENE } from './dati/scene.js';
 import { figureNegliInterni } from './dati/interni.js';
-import { COPIONE } from './dati/copione.js';
 import { creaMateriali, impostaAnisotropia, impostaQuotaMuri } from './mondo/materiali.js';
 import { Cielo, NUVOLE_U } from './mondo/cielo.js';
 import { creaAcqua, creaTerreno, quota, quotaPianura, impostaStrade, VICINO } from './mondo/terreno.js';
@@ -55,9 +55,12 @@ import { Suoni } from './mondo/suoni.js';
 import { alba, formatoOra, oraCanonica } from './mondo/sole.js';
 import { Controlli } from './controlli.js';
 import { Interfaccia } from './ui/interfaccia.js';
-import { t } from './ui/lingua.js';
+import { giornata as giornataL, suLingua, t } from './ui/lingua.js';
 import { Racconto } from './ui/racconto.js';
 import { Dialogo } from './ui/dialogo.js';
+import { SALITE } from './mondo/salite.js';
+import { Salire } from './ui/salire.js';
+import { STANZE } from './dati/stanze.js';
 import { Visita } from './ui/visita.js';
 import { PercorsoBotteghe } from './ui/percorso-botteghe.js';
 import { GIORNATA_PERCORSO } from './dati/percorso-botteghe.js';
@@ -183,6 +186,12 @@ const racconto = new Racconto({
 });
 // la visita guidata (dati/visita.js): a ogni tappa la città porta nel punto di vista
 // parlare con gli artigiani nelle botteghe (dati/artigiani.js)
+// le scale della torre degli Amidei (mondo/salite.js)
+const salire = new Salire({
+  controlli: () => mondo.controlli,
+  sfuma: () => !movimentoRidotto,
+  arrivo: (piano, su) => { if (piano?.id === 'cucina' && su) ui.avviso(t('salire.passaggio'), 8000); }
+});
 const dialogo = new Dialogo({
   inizia: f => mondo.abitanti.conversa(f, camera.position),
   finisce: f => mondo.abitanti.conversa(f, null)
@@ -215,6 +224,9 @@ const percorso = new PercorsoBotteghe({
   avviso: testo => ui.avviso(testo, 6000)
 });
 if (conPercorso) ui.soloEsplora('percorso.entra');
+// la data sulla carta d'avvio, nella lingua della pagina già mentre la città si prepara
+const dataAvvio = () => { const g = giornataL(giornata); document.querySelector('#avvio .data').textContent = `${g.titolo} · ${g.nota}`; };
+dataAvvio(); suLingua(dataAvvio);
 if (scenaIniziale) ui.scenaIniziale(t('scena.dalGioco', { id: scenaIniziale.id, t: COPIONE[scenaIniziale.id].titolo }));
 // chi arriva dal gioco (?gioco) ci torna con un pulsante. Il gioco apre la città in una scheda
 // nuova: chiuderla riporta alla sua schermata, con la partita dov'era
@@ -622,7 +634,7 @@ async function impostaEpoca(e) {
   if (mondo.vegetazione?.lod) mondo.vegetazione.escludi(adesso ? oggi.riquadro : null); else diradaAlberi(mondo.alberi, oggi.riquadro, adesso);
   // si cammina sulla griglia dell'epoca; chi si trova dentro un muro dell'altra si sposta di poco
   const c = mondo.controlli;
-  c.ferma();
+  c.ferma(); c.esciPiano();
   c.griglia = adesso ? oggi.griglia : mondo.griglia;
   c.quotaIn = adesso ? oggi.quotaIn : mondo.quotaIn;
   c.yLiscia = null;
@@ -798,7 +810,7 @@ async function vaiArtigiano(id, inClasse = false) {
 }
 /** L'artigiano più vicino con cui parlare, entro cinque metri (già in conversazione: sette). */
 function artigianoVicino(p) {
-  if (epoca === 'oggi' || certezzaAccesa || mondo.controlli.volo) return null;
+  if (epoca === 'oggi' || certezzaAccesa || mondo.controlli.volo || mondo.controlli.piano) return null;
   let best = null, bd = 5;
   for (const f of mondo.abitanti.figure) {
     if (!f.artigiano || f.nascosto || !f.fermo) continue;       // chi è a casa o per strada non è al lavoro
@@ -810,6 +822,7 @@ function artigianoVicino(p) {
 
 function vaiA(l) {
   const c = mondo.controlli;
+  c.esciPiano();
   // si guarda il luogo da qualche metro, da un punto dove si può stare
   for (let r = 8; r < 40; r += 2) for (let a = 0; a < Math.PI * 2; a += Math.PI / 8) {
     const x = l.pos[0] + Math.cos(a) * r, z = l.pos[1] + Math.sin(a) * r;
@@ -892,7 +905,9 @@ function ciclo() {
         const d = Math.hypot(camera.position.x - l.pos[0], camera.position.z - l.pos[1]);
         if (d < l.raggio && d < bd) { bd = d; best = l; }
       }
+      if (c.piano) best = STANZE[c.piano.id];
       if (MONDO === 'citta') {
+        salire.aggiorna(c.attivo && epoca !== 'oggi' && !racconto.aperto && !visita.aperta && !percorso.aperto);
         const f = c.attivo && !racconto.aperto && !visita.aperta ? artigianoVicino(camera.position) : null;
         if (dialogo.aperto && f !== dialogo.figura) dialogo.chiudi();
         else if (dialogo.aperto) mondo.abitanti.conversa(f, camera.position);
@@ -906,8 +921,9 @@ function ciclo() {
 
 // per le verifiche dalla console: ?debug
 if (params.has('debug')) window.citta = {
+  salite: SALITE,
   renderer, scene, camera, get mondo() { return mondo; }, get oggi() { return oggi; }, impostaEpoca, get composer() { return composer; }, get giornata() { return giornata; }, impostaGiornata, racconto, vaiScena,
-  get figure() { return modelli; }, get animali() { return animali; }, tempi: tempiCaricamento, visita, percorso, ui, dialogo, vaiArtigiano,
+  get figure() { return modelli; }, get animali() { return animali; }, tempi: tempiCaricamento, visita, percorso, ui, dialogo, salire, vaiArtigiano,
   /** Salva un fotogramma a piena risoluzione (solo con il server di sviluppo). */
   async cattura(nome = 'cattura') {
     composer.render(0.016);

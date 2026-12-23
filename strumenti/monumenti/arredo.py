@@ -209,6 +209,61 @@ def lucerna():
     return d
 
 
+def letto(lun=2.0, larg=1.5, h=0.5):
+    """Letto di assi con il saccone di paglia, il lenzuolo, la coperta e il
+    capezzale (testa verso +y, i piedi verso -y)."""
+    def d(P):
+        for sx in (-1, 1):
+            P.blocco(min(sx * larg / 2, sx * (larg / 2 - 0.06)), max(sx * larg / 2, sx * (larg / 2 - 0.06)), 0.12, h, -lun / 2, lun / 2, 'legnoScuro', smusso=0.008)
+            for y in (-lun / 2, lun / 2 - 0.09):
+                P.blocco(min(sx * larg / 2, sx * (larg / 2 - 0.09)), max(sx * larg / 2, sx * (larg / 2 - 0.09)), 0, h + (0.45 if y > 0 else 0.12), y, y + 0.09, 'legnoScuro', smusso=0.008)
+        P.blocco(-larg / 2, larg / 2, 0.3, h + 0.38, lun / 2 - 0.05, lun / 2, 'legnoScuro', smusso=0.008)
+        P.blocco(-larg / 2, larg / 2, 0.2, h + 0.02, -lun / 2, -lun / 2 + 0.05, 'legnoScuro', smusso=0.008)
+        P.blocco(-larg / 2 + 0.06, larg / 2 - 0.06, 0.25, h + 0.12, -lun / 2 + 0.05, lun / 2 - 0.05, 'tela', smusso=0.05)
+        P.blocco(-larg / 2 + 0.02, larg / 2 - 0.02, h, h + 0.155, -lun / 2 + 0.06, lun / 2 - 0.62, 'drappo', smusso=0.04)
+        P.blocco(-larg / 2 + 0.12, larg / 2 - 0.12, h + 0.12, h + 0.27, lun / 2 - 0.42, lun / 2 - 0.08, 'tela', smusso=0.06)
+    return d
+
+
+def focolare(lato=1.2, h=0.28):
+    """Focolare in mezzo alla stanza: un piano di pietra, i ceppi accesi e il
+    paiolo appeso a un treppiede di ferro."""
+    def d(P):
+        P.blocco(-lato / 2, lato / 2, 0, h, -lato / 2, lato / 2, 'conci', smusso=0.015)
+        P.blocco(-lato / 2 + 0.12, lato / 2 - 0.12, h, h + 0.015, -lato / 2 + 0.12, lato / 2 - 0.12, 'scuro', smusso=0)
+        for k in range(4):
+            a = math.pi * k / 4 + 0.2
+            trave(P, (-0.36 * math.cos(a), -0.36 * math.sin(a), h + 0.05 + 0.03 * k), (0.36 * math.cos(a), 0.36 * math.sin(a), h + 0.05 + 0.03 * k), 0.09, 'legnoScuro')
+        for k in range(5):
+            a = 2 * math.pi * k / 5; x, y = 0.13 * math.cos(a), 0.13 * math.sin(a)
+            P.solido([(x, y, h + 0.4 + 0.08 * (k % 2)), (x - 0.06, y, h + 0.12), (x + 0.06, y, h + 0.12), (x, y - 0.06, h + 0.12), (x, y + 0.06, h + 0.12)], 'fuoco', 0)
+        for k in range(3):
+            a = 2 * math.pi * k / 3 + 0.5
+            trave(P, (0.5 * math.cos(a), 0.5 * math.sin(a), h), (0, 0, h + 1.35), 0.025, 'ferro')
+        trave(P, (0, 0, h + 1.33), (0, 0, h + 0.86), 0.014, 'ferro')
+        cilindro(P, 0, 0, 0.13, 0.2, h + 0.55, h + 0.68, 'ferro', n=14); cilindro(P, 0, 0, 0.2, 0.18, h + 0.68, h + 0.86, 'ferro', n=14)
+    return d
+
+
+def brocche():
+    def d(P):
+        for x, y, k in ((-0.55, 0.05, 1.0), (-0.28, -0.08, 0.75), (0.5, 0.06, 0.9)):
+            cilindro(P, x, y, 0.05 * k, 0.09 * k, 0, 0.12 * k, 'cotto'); cilindro(P, x, y, 0.09 * k, 0.045 * k, 0.12 * k, 0.21 * k, 'cotto'); cilindro(P, x, y, 0.045 * k, 0.055 * k, 0.21 * k, 0.26 * k, 'cotto')
+        cilindro(P, 0.12, 0.0, 0.06, 0.13, 0, 0.07, 'legno', n=14)
+        for x in (0.08, 0.17): cilindro(P, x, 0.0, 0.05, 0.03, 0.05, 0.11, 'pane')
+    return d
+
+
+def legna(lun=1.4):
+    """Una catasta bassa di legna, i tronchetti lungo y."""
+    def d(P):
+        for riga, n in enumerate((8, 7, 6)):
+            for k in range(n):
+                x = -lun / 2 + 0.09 + riga * 0.09 + k * 0.18; y0 = R.uniform(-0.04, 0.04)
+                trave(P, (x, -0.32 + y0, 0.08 + riga * 0.15), (x, 0.32 + y0, 0.08 + riga * 0.15), R.uniform(0.12, 0.16), 'legnoScuro')
+    return d
+
+
 def altare(lun=1.6, prof=0.9, h=1.0):
     def d(P):
         P.blocco(-lun / 2, lun / 2, 0, h - 0.12, -prof / 2, prof / 2, 'conci', smusso=0.01)

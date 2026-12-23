@@ -34,7 +34,7 @@ export const LUOGHI_EN = {
     nome: 'The Amidei tower',
     luogo: 'the tower that bears the Amidei name today; the conspirators met «in casa gli Amidei da Santo Stefano», in the Amidei house by Santo Stefano (Villani; Faini p. 11)',
     forma: 'double-arched doors, marble lions, stone courses and windows from today\'s tower, rebuilt from photographs after 1944; the height in 1216 is a hypothesis',
-    testo: 'This is one of the fixed points of the model: the footprint comes from today\'s tower, in via Por Santa Maria. In 1216 towers could be much taller than now. They were cut down by the government of the Primo Popolo around 1250, to 50 braccia, about 29 metres [to be checked]. The height you see is therefore a hypothesis.'
+    testo: 'This is one of the fixed points of the model: the footprint comes from today\'s tower, in via Por Santa Maria. In 1216 towers could be much taller than now. They were cut down by the government of the Primo Popolo around 1250, to 50 braccia, about 29 metres [to be checked]. The height you see is therefore a hypothesis. You can go in by the left-hand door and climb, ladder after ladder, to the top: the rooms are rebuilt by comparison, and each one says what we do not know.'
   },
   'santo-stefano': {
     nome: 'Santo Stefano al Ponte',

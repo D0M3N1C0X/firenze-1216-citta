@@ -75,6 +75,8 @@ export class Interfaccia {
     $('#b-luoghi').addEventListener('click', () => this.alterna('#elenco'));
     $('#b-aiuto').addEventListener('click', () => this.alterna('#aiuto'));
     $('#b-impostazioni').addEventListener('click', () => this.alterna('#impostazioni'));
+    // sul telefono la barra tiene una riga sola: gli altri comandi si aprono con «Altri comandi» (stile.css)
+    $('#b-altro').addEventListener('click', () => $('#b-altro').setAttribute('aria-expanded', $('#barra').classList.toggle('tutta')));
     $('#b-racconto').addEventListener('click', () => az.racconto());
     for (const id of ['#b-visita-elenco', '#b-visita-aiuto']) $(id).addEventListener('click', () => { this.chiudiDestra(); az.visita(); });
     $('#cursore-ora').addEventListener('input', e => az.ora(+e.target.value));

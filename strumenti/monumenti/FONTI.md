@@ -156,6 +156,23 @@ Si entra dalla porta di sinistra.
 - **Il giorno** (metà gennaio) e **l'ora** (mezzogiorno) sono ipotesi: la fonte dice solo «ai primi dell'anno».
 - **Gli invitati** sono figure generiche, sedute. Ci sono poche donne, ed è un'ipotesi: se ci fossero donne al convito la fonte non lo dice.
 
+## 9. I piani della torre degli Amidei · forma «ipotesi»
+
+Dal 23 dicembre 2026 nella torre si sale. Nessuna fonte letta finora descrive l'interno di questa torre: tutto il modello `amidei_interno` è ipotesi, separato dal guscio (che resta «dedotto»). Le schede delle stanze sono in `src/dati/stanze.js`.
+
+**Dalle fonti sulle case-torri fiorentine in genere** (secondarie, `[da verificare]`):
+- un ampio locale per piano, collegato agli altri da botole con scale a pioli; poche finestre piccole; la cucina all'ultimo piano, con il fumo che esce da aperture nel tetto; i camini a muro più tardi: [tornabuoni1.com, 16 giugno 2022](https://www.tornabuoni1.com/it/2022/06/16/firenze-e-le-sue-case-torri/), che riassume un libro di N. Casali non consultato;
+- le torri diventano abitazioni soprattutto fra XIII e XIV secolo, e l'ingresso era in origine in alto: [yourwaytoflorence.com](https://yourwaytoflorence.com/db/storia/chp5.htm). Il modello tiene la porta a terra perché così è la torre di oggi;
+- E. Faini, *Società di torre*, sui patti del 1174–1181: nella parte letta non dice nulla sugli interni.
+
+**Ipotesi del modello:**
+- le quote dei solai (5,08, 9,90 e 31,40 m), scelte sulle finestre della facciata; la terrazza a 36 m al posto del tetto basso di prima; una fila di finestre in più a 32,4 m;
+- le botole di 100 × 95 cm contro il muro di fondo, una volta a destra e una a sinistra, e le scale che sporgono di 90 cm;
+- a che cosa serve ogni stanza e tutti i mobili; i colori degli scudi non sono uno stemma;
+- fra la sala e la cucina ci sono altri solai, che il modello non mostra e lascia al buio.
+
+**Lacuna 96.** La distribuzione interna di una torre fiorentina intorno al 1216: serve il libro di Casali, oppure i rilievi di una torre conservata.
+
 ## 6. Lacune (seguono le 37–41 del kit)
 
 42. **Il lato della pietra di Marte**: il capo del ponte in città (le cronache) o in Oltrarno (Vossilla, da Cinelli)? Va controllato il testo di Vossilla e, in Villani, il capitolo sull'omicidio.
