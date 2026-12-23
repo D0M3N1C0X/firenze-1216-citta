@@ -17,6 +17,7 @@
 
 import { lottizzaCampi, segnaRecinti, stagioneDi, TIPI_CAMPO } from '../src/mondo/campagna.js';
 import { GIORNATE } from '../src/dati/giornate.js';
+import { segnaStradeVive, stradeVive } from '../src/mondo/strade-vive.js';
 import { segnaArredo, vitaDiStrada } from '../src/mondo/vita.js';
 import { readFileSync } from 'node:fs';
 import { FIUME } from '../src/dati/osm.js';
@@ -69,6 +70,9 @@ const primaDeiCampi = griglia.c.slice();
 const campagna = lottizzaCampi({ strade: strade.filter(s => s.fuoriVecchia), griglia, dentroNuova: dentroLimite });
 const cambiata = griglia.c.some((v, k) => v !== primaDeiCampi[k]);
 const recinti = segnaRecinti(griglia, campagna);
+// le strade vissute (mondo/strade-vive.js), come in un giorno di lavoro
+const vive = stradeVive({ lotti, borghi, strade, griglia });
+console.log(`strade vissute: ${vive.oggetti.length} oggetti (${segnaStradeVive(griglia, vive, false)} a terra), ${vive.animali.length} animali`);
 // e l'arredo della vita di strada (?vita, mondo/vita.js): anche con quello ogni luogo deve restare raggiungibile
 const vitaDati = vitaDiStrada({ lotti, borghi, strade, griglia, campi: campagna.campi, luoghi: LUOGHI.filter(l => (l.mondo || 'citta') === 'citta') });
 const arredoSegnato = segnaArredo(griglia, vitaDati);

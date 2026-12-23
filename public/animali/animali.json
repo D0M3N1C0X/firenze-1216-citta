@@ -153,5 +153,23 @@
    "durata": 1.0,
    "velocita": 6.0
   }
+ },
+ "maiale": {
+  "_misure": {
+   "altezza": 0.74,
+   "lunghezza": 1.3
+  },
+  "passo": {
+   "durata": 0.8,
+   "velocita": 0.7
+  },
+  "fermo": {
+   "durata": 3.0,
+   "velocita": 0
+  },
+  "grufola": {
+   "durata": 2.4,
+   "velocita": 0
+  }
  }
 }

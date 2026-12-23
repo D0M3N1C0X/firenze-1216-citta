@@ -286,7 +286,8 @@ def smooth(a, b, v):
 
 
 # sezioni del volto da variare, con quanta forza al massimo
-SEZIONI_VOLTO = {'nose': 0.6, 'chin': 0.5, 'cheek': 0.5, 'eyes': 0.35, 'mouth': 0.45, 'forehead': 0.4, 'head': 0.35, 'ears': 0.4, 'eyebrows': 0.4}
+# più forti e più numerosi dal 1° dicembre 2026 («facce più varie»)
+SEZIONI_VOLTO = {'nose': 0.85, 'chin': 0.7, 'cheek': 0.65, 'eyes': 0.45, 'mouth': 0.55, 'forehead': 0.5, 'head': 0.45, 'ears': 0.5, 'eyebrows': 0.5}
 
 
 def volto(base, r):
@@ -302,7 +303,7 @@ def volto(base, r):
             chiave = f[2:] if f.startswith(('l-', 'r-')) else f
             gruppi.setdefault(chiave.replace('.target.gz', ''), []).append(f)
         # coppie incr/decr: se ne sceglie un verso solo
-        scelte = r.sample(sorted(gruppi), min(len(gruppi), r.randint(1, 3)))
+        scelte = r.sample(sorted(gruppi), min(len(gruppi), r.randint(2, 4)))
         for ch in scelte:
             w = r.uniform(0.1, forza)
             for f in gruppi[ch]:
@@ -333,6 +334,7 @@ def forme_volto(base, bersagli):
     W = json.load(open(PESI_VOLTO))['weights']
     occhi, bocca = {}, {}
     spalancati, aggrottata, alzata, triste, angoli_giu, angoli_su = {}, {}, {}, {}, {}, {}
+    stretti, guance, naso, b_o, b_e, b_fv = {}, {}, {}, {}, {}, {}
     for lato in ('L', 'R'):
         su = dict((i, w) for i, w in W.get('orbicularis03.' + lato, []) if i < len(pos))
         giu = dict((i, w) for i, w in W.get('orbicularis04.' + lato, []) if i < len(pos))
@@ -343,6 +345,9 @@ def forme_volto(base, bersagli):
         for i, w in su.items(): occhi[i] = Vector((0, 0, -h * 0.97 * w))
         for i, w in giu.items(): occhi[i] = occhi.get(i, Vector()) + Vector((0, 0, h * 0.15 * w))
         for i, w in su.items(): spalancati[i] = Vector((0, 0, h * 0.35 * w))
+        # gli occhi stretti (il sorriso vero, il sospetto, il sole negli occhi): sale la palpebra di sotto, scende un poco quella di sopra
+        for i, w in giu.items(): stretti[i] = Vector((0, 0, h * 0.38 * w))
+        for i, w in su.items(): stretti[i] = stretti.get(i, Vector()) + Vector((0, 0, -h * 0.14 * w))
     # le espressioni (26 novembre 2026): sopracciglia (gruppo oculi01 del rig completo) e angoli della bocca (oris07,
     # l'angolo delle labbra); Volto.cs le mescola in rabbia, paura, dolore e gioia
     for lato in ('L', 'R'):
@@ -366,6 +371,36 @@ def forme_volto(base, bersagli):
                 g = math.exp(-d2 / 0.011 ** 2)
                 angoli_giu[i] = angoli_giu.get(i, Vector()) + Vector((0, 0.001 * g, -0.0065 * g))
                 angoli_su[i] = angoli_su.get(i, Vector()) + Vector((verso * 0.004 * g, 0.0025 * g, 0.006 * g))
+    # 1° dicembre 2026: le guance che salgono (risorius03), il naso arricciato del disgusto (levator06)
+    for lato in ('L', 'R'):
+        for i, w in W.get('risorius03.' + lato, []):
+            if i < len(pos): guance[i] = Vector((0, -0.0015 * w, 0.0045 * w))
+        for i, w in W.get('levator06.' + lato, []):
+            if i < len(pos): naso[i] = Vector((0, -0.001 * w, 0.0042 * w))
+    # le forme dei suoni (visemi): «o» (le labbra tonde, gli angoli verso il centro, in avanti), «e» (gli angoli in fuori),
+    # «f/v» (il labbro di sotto sale sotto i denti di sopra). Attorno agli angoli (oris07) e alla linea fra gli angoli
+    angoli = []
+    for lato in ('L', 'R'):
+        a_ = [(pos[i], w) for i, w in W.get('oris07.' + lato, []) if i < len(pos)]
+        if a_: sw = sum(w for _, w in a_); angoli.append(sum((p * w for p, w in a_), Vector()) / sw)
+    if len(angoli) == 2:
+        zc = (angoli[0].z + angoli[1].z) / 2; yc = min(angoli[0].y, angoli[1].y); largo = abs(angoli[0].x - angoli[1].x) / 2
+        for i, p in enumerate(pos):
+            if abs(p.z - zc) > 0.04 or abs(p.x) > largo + 0.025 or p.y > yc + 0.02: continue
+            gm = math.exp(-((p.x / (largo + 0.004)) ** 2 + ((p.z - zc) / 0.02) ** 2))
+            for c in angoli:
+                g = math.exp(-(p - c).length_squared / 0.012 ** 2)
+                if g < 0.02: continue
+                verso = 1.0 if c.x > 0 else -1.0
+                b_o[i] = b_o.get(i, Vector()) + Vector((-verso * 0.007 * g, -0.002 * g, 0))
+                b_e[i] = b_e.get(i, Vector()) + Vector((verso * 0.005 * g, 0.0015 * g, 0.001 * g))
+            if gm > 0.02:
+                su_giu = 1.0 if p.z > zc else -1.0
+                b_o[i] = b_o.get(i, Vector()) + Vector((0, -0.004 * gm, su_giu * 0.0012 * gm))
+                b_e[i] = b_e.get(i, Vector()) + Vector((0, 0.001 * gm, 0))
+                if -0.016 < p.z - zc < -0.001:
+                    gl = gm * math.exp(-((p.z - zc + 0.007) / 0.007) ** 2)
+                    b_fv[i] = Vector((0, 0.004 * gl, 0.0035 * gl))
     jaw = dict((i, w) for i, w in W.get('jaw', []) if i < len(pos))
     if jaw:
         c = sum((pos[i] for i in jaw), Vector()) / len(jaw)
@@ -380,9 +415,21 @@ def forme_volto(base, bersagli):
     for o, raggio in bersagli:
         if o.data.shape_keys is None: o.shape_key_add(name='Basis', from_mix=False)
         inv = o.matrix_world.inverted().to_3x3()
+        dentro = 'teeth' in o.name.lower() or 'tongue' in o.name.lower()
+        if dentro:
+            # i denti e la lingua: si apre solo la bocca. I denti di sotto e la lingua girano con la mascella, quelli di sopra no
+            k = o.shape_key_add(name='bocca_aperta', from_mix=False)
+            zm = sum((o.matrix_world @ v.co).z for v in o.data.vertices) / max(1, len(o.data.vertices))
+            lingua = 'tongue' in o.name.lower()
+            for v in o.data.vertices:
+                q = o.matrix_world @ v.co
+                w = 0.85 if lingua else (1.0 if q.z < zm else 0.0)
+                if w > 0: k.data[v.index].co = v.co + inv @ (w * ((R @ (q - perno)) + perno - q))
+            continue
         for nome, spost in (('occhi_chiusi', occhi), ('bocca_aperta', bocca), ('occhi_spalancati', spalancati),
                             ('fronte_aggrottata', aggrottata), ('fronte_alzata', alzata), ('fronte_triste', triste),
-                            ('angoli_giu', angoli_giu), ('angoli_su', angoli_su)):
+                            ('angoli_giu', angoli_giu), ('angoli_su', angoli_su), ('occhi_stretti', stretti), ('guance_su', guance),
+                            ('naso_arricciato', naso), ('bocca_o', b_o), ('bocca_e', b_e), ('bocca_fv', b_fv)):
             if not spost and nome not in ('occhi_chiusi', 'bocca_aperta'): continue
             k = o.shape_key_add(name=nome, from_mix=False)
             for v in o.data.vertices:
@@ -394,6 +441,9 @@ def forme_volto(base, bersagli):
                     continue
                 _, i, d = albero.find(q)
                 if d <= raggio and i in spost: k.data[v.index].co = v.co + inv @ spost[i]
+
+
+ZL = [None]          # la quota della linea delle labbra dell'ultima figura (taglia_bocca), per la barba
 
 
 def taglia_bocca(corpo, jaw, pos, albero, perno, R):
@@ -448,6 +498,7 @@ def taglia_bocca(corpo, jaw, pos, albero, perno, R):
         return abs(q.x) < 0.019 and abs(q.z - zl) < 0.0045 and q.y < ymin + 0.012
     taglio = [e for e in bm.edges if len(e.link_faces) == 2 and sulla_linea(e.verts[0].co) and sulla_linea(e.verts[1].co)]
     print('BOCCA linea a z', round(zl, 4), 'lati da tagliare:', len(taglio))
+    ZL[0] = zl
     if not taglio:
         bm.free(); return None
     centro = sum(((mw @ v.co) for e in taglio for v in e.verts), Vector()) / (2 * len(taglio))
@@ -483,6 +534,136 @@ def taglia_bocca(corpo, jaw, pos, albero, perno, R):
     return pesi
 
 
+def occhi_separati(rig):
+    """Gli occhi in due pezzi (1° dicembre 2026, «occhi vivi»): «occhio.L» e «occhio.R», attaccati all'osso della testa
+    con il perno al centro del bulbo, senza pelle né pesi; in Unity Sguardo.cs li gira verso quello che guardano."""
+    occ = next((o for o in rig.children if o.type == 'MESH' and 'low-poly' in o.name), None)
+    if occ is None: return
+    from mathutils import Matrix
+    for m in [m for m in occ.modifiers]: occ.modifiers.remove(m)
+    occ.vertex_groups.clear()
+    mw = occ.matrix_world.copy()
+    me = occ.data
+    # i vertici di ogni lato (x del mondo > 0: l'occhio sinistro del personaggio, che guarda verso −y)
+    import bmesh
+    for lato, segno in (('L', 1), ('R', -1)):
+        bm = bmesh.new(); bm.from_mesh(me)
+        via = [v for v in bm.verts if (mw @ v.co).x * segno <= 0]
+        bmesh.ops.delete(bm, geom=via, context='VERTS')
+        nuova = bpy.data.meshes.new('occhio.' + lato); bm.to_mesh(nuova); bm.free()
+        for mat in me.materials: nuova.materials.append(mat)
+        pts = [mw @ v.co for v in nuova.vertices]
+        if not pts: continue
+        # il centro del bulbo: a metà tra gli estremi (la cornea sporge davanti e sposterebbe la media)
+        c = Vector(((max(p.x for p in pts) + min(p.x for p in pts)) / 2, (max(p.y for p in pts) + min(p.y for p in pts)) / 2 + 0.001,
+                    (max(p.z for p in pts) + min(p.z for p in pts)) / 2))
+        nuova.transform(mw)                                   # in coordinate del mondo…
+        nuova.transform(Matrix.Translation(-c))               # …con l'origine al centro del bulbo
+        ob = bpy.data.objects.new('occhio.' + lato, nuova)
+        bpy.context.scene.collection.objects.link(ob)
+        ob.parent = rig; ob.parent_type = 'BONE'; ob.parent_bone = 'Head'
+        bpy.context.view_layer.update()
+        ob.matrix_world = Matrix.Translation(c)
+    bpy.data.objects.remove(occ, do_unlink=True)
+
+
+# chi porta la barba (1° dicembre 2026, ipotesi: nel Duecento fiorentino molti uomini erano rasati, i chierici sempre)
+BARBA = {'popolano': 0.5, 'artigiano': 0.5, 'contadino': 0.55, 'vecchio': 0.6, 'mercante': 0.3, 'cavaliere': 0.25}
+
+
+def barba(rig, corpo, var, sp, tinta, r2):
+    """La barba o i baffi, dipinti nella foto della pelle di questa figura (1° dicembre 2026): il corpo è troppo rado
+    (poche decine di triangoli sulla mascella) per una barba fatta di facce, che veniva a spigoli. Per ogni punto della
+    foto si cerca il punto del viso che gli corrisponde e, se cade nella zona della barba, lo si scurisce verso il colore
+    dei capelli, con il bordo morbido e un poco di rumore, come i peli. Quattro specie: barba corta (di qualche giorno),
+    barbetta (sul mento, con i baffi), barba piena, baffi."""
+    forza = var.get('forza', {})
+    specie = os.environ.get('BARBA_PROVA') or forza.get('barba')      # BARBA_PROVA=piena…: per provare
+    if specie is None:
+        if var['sesso'] != 'm' or var['eta'] < 0.45 or sp.get('tonsura') or sp.get('scapolare'): return
+        if r2.random() > BARBA.get(var['ruolo'], 0.2): return
+        specie = r2.choices(['corta', 'barbetta', 'piena', 'baffi'], weights=[0.4, 0.22, 0.26, 0.12])[0]
+    if not specie or ZL[0] is None: return
+    zl = ZL[0]
+    me = corpo.data; mw = corpo.matrix_world
+    uvl = me.uv_layers.active
+    mat = next((m for m in me.materials if m and m.use_nodes), None)
+    img = next((n.image for n in mat.node_tree.nodes if n.type == 'TEX_IMAGE' and n.image and n.image.size[0]), None) if mat else None
+    if uvl is None or img is None: print('BARBA: niente foto della pelle'); return
+    import numpy as np
+    W_, H_ = img.size
+    px = np.empty(W_ * H_ * 4, dtype=np.float32); img.pixels.foreach_get(px); px = px.reshape(H_, W_, 4)
+    davanti = min((mw @ v.co).y for v in me.vertices if abs((mw @ v.co).z - zl) < 0.02 and abs((mw @ v.co).x) < 0.02)
+    dens = {'corta': 0.38, 'barbetta': 0.78, 'piena': 0.82, 'baffi': 0.8}[specie]
+    t = tinta if tinta else (0.2, 0.15, 0.1)
+    pelo = np.array([c ** 2.2 * 0.92 for c in t[:3]], dtype=np.float32)       # i colori dei capelli sono sRGB, la foto lineare
+    rr = random.Random(var['seme'])
+
+    def morbido(a, b, x): x = min(1.0, max(0.0, (x - a) / (b - a))); return x * x * (3 - 2 * x)
+
+    def ellisse(x, z, cx, cz, rx, rz, bordo=0.3):
+        d = math.sqrt(((x - cx) / rx) ** 2 + ((z - cz) / rz) ** 2)
+        return 1 - morbido(1 - bordo, 1 + bordo, d)
+
+    def quanto(q):
+        """Quanta barba in un punto del viso (0–1): forme tonde, con il bordo morbido."""
+        ax, dz, dy = abs(q.x), q.z - zl, q.y - davanti
+        fuori = 1 - morbido(0.06, 0.085, dy)                                       # non sul collo dietro, non sulle orecchie
+        if fuori <= 0 or ax > 0.085: return 0.0
+        labbra = 1 - ellisse(ax, dz, 0, 0.0005, 0.029, 0.0105, 0.25)               # le labbra restano scoperte
+        baffi = ellisse(ax, dz + 0.0025 * (ax / 0.03) ** 2, 0, 0.0145, 0.033, 0.0085, 0.35)    # un arco che scende agli angoli
+        if specie == 'baffi': return baffi * labbra * fuori
+        mento = ellisse(ax, dz, 0, -0.042, 0.031, 0.036, 0.3)
+        if specie == 'barbetta': return max(baffi, mento) * labbra * fuori
+        basso = -0.092 if specie == 'piena' else -0.08
+        sopra = 0.006 + 0.36 * max(0.0, ax - 0.032)                                # la linea delle guance sale verso le orecchie
+        guance = (1 - morbido(sopra - 0.009, sopra + 0.009, dz)) * morbido(basso, basso + 0.016, dz)
+        return max(baffi, mento, guance) * labbra * fuori
+
+    def ciuffi(q):
+        """Il rumore dei peli: a ciuffi di due millimetri, non a puntini."""
+        k = (math.floor(q.x * 500), math.floor(q.y * 500), math.floor(q.z * 500))
+        return (math.sin(k[0] * 12.9898 + k[1] * 78.233 + k[2] * 37.719) * 43758.5453) % 1.0
+
+    # i triangoli del viso, nello spazio della foto. Primo giro: per ogni punto della foto, quanta barba vuole il punto
+    # del viso che lo usa; se lo usano più punti (in questa pelle una parte della guancia e della mascella si dividono
+    # la foto), vale il meno barbuto, perché la pelle nuda non si sporchi
+    voglia = {}
+    me.calc_loop_triangles()
+    for tri in me.loop_triangles:
+        P = [mw @ me.vertices[i].co for i in tri.vertices]
+        U = [uvl.data[li].uv for li in tri.loops]
+        xs = [u.x * W_ for u in U]; ys = [u.y * H_ for u in U]
+        x0, x1 = max(0, int(min(xs))), min(W_ - 1, int(max(xs)) + 1); y0, y1 = max(0, int(min(ys))), min(H_ - 1, int(max(ys)) + 1)
+        if (x1 - x0) * (y1 - y0) > 40000: continue                                  # triangoli che coprono mezza foto: non del viso
+        den = (ys[1] - ys[2]) * (xs[0] - xs[2]) + (xs[2] - xs[1]) * (ys[0] - ys[2])
+        if abs(den) < 1e-9: continue
+        vicino = not all(abs(p.x) > 0.085 or p.z < zl - 0.11 or p.z > zl + 0.05 or p.y > davanti + 0.09 for p in P)
+        for y in range(y0, y1 + 1):
+            for x in range(x0, x1 + 1):
+                a = ((ys[1] - ys[2]) * (x + 0.5 - xs[2]) + (xs[2] - xs[1]) * (y + 0.5 - ys[2])) / den
+                b = ((ys[2] - ys[0]) * (x + 0.5 - xs[2]) + (xs[0] - xs[2]) * (y + 0.5 - ys[2])) / den
+                c = 1 - a - b
+                if a < -0.01 or b < -0.01 or c < -0.01: continue
+                if not vicino:
+                    if (x, y) in voglia: voglia[(x, y)] = (0.0, voglia[(x, y)][1])
+                    continue
+                q = P[0] * a + P[1] * b + P[2] * c
+                w = quanto(q)
+                if (x, y) in voglia: w = min(w, voglia[(x, y)][0])
+                voglia[(x, y)] = (w, q)
+    # secondo giro: si dipinge
+    for (x, y), (w, q) in voglia.items():
+        if w <= 0.01 or q is None: continue
+        w *= dens * (0.7 + 0.3 * ciuffi(q) + 0.1 * rr.random())                    # i peli: a ciuffi
+        px[y, x, :3] = px[y, x, :3] * (1 - w) + pelo * w
+    nuova = bpy.data.images.new('pelle-barba', W_, H_)
+    nuova.pixels.foreach_set(px.ravel())
+    for n in mat.node_tree.nodes:
+        if n.type == 'TEX_IMAGE' and n.image == img: n.image = nuova
+    print('BARBA', specie)
+
+
 def crea(var):
     r = random.Random(var['seme'])
     forza = var.get('forza', {})
@@ -493,7 +674,7 @@ def crea(var):
              'height': forza.get('statura') or (r.uniform(0.3, 0.55) if var['eta'] <= 0.9 else r.uniform(0.18, 0.34)), 'cupsize': 0.45, 'firmness': 0.5,
              'race': {'caucasian': 0.92, 'african': 0.03, 'asian': 0.05}}
     base = HumanService.create_human(macro_detail_dict=macro)
-    volto(base, r)
+    volto(base, random.Random(var['seme'] * 13 + 5))       # un caso suo: i volti si possono cambiare senza cambiare le vesti
     HumanService.add_builtin_rig(base, 'cmu_mb')
     rig = next(o for o in bpy.data.objects if o.type == 'ARMATURE')
     rig.name = f'figura-{var["n"]:02d}'
@@ -503,6 +684,23 @@ def crea(var):
     if var['eta'] > 0.25:
         sop = f'eyebrow{r.randint(1, 12):03d}'
         HumanService.add_mhclo_asset(os.path.join(DATI('eyebrows'), sop, sop + '.mhclo'), base, asset_type='Eyebrows', subdiv_levels=0, material_type='MAKESKIN')
+    # le ciglia, i denti e la lingua (1° dicembre 2026, «bocca vera dentro», «occhi vivi»): con un caso tutto loro
+    r2 = random.Random(var['seme'] * 7 + 3)
+    if not os.environ.get('SENZA_BOCCA_DENTRO'):
+        cig = f'eyelashes0{r2.randint(1, 4)}'
+        for tipo, nome in (('Eyelashes', cig), ('Teeth', 'teeth_base'), ('Tongue', 'tongue01')):
+            try: HumanService.add_mhclo_asset(os.path.join(DATI(tipo.lower()), nome, nome + '.mhclo'), base, asset_type=tipo, subdiv_levels=0, material_type='MAKESKIN')
+            except Exception as e: print('ASSET', tipo, 'non messo:', e)
+        # i denti di MakeHuman sono fitti (migliaia di vertici): dietro le labbra ne basta un ottavo
+        for o in rig.children:
+            if o.type == 'MESH' and ('teeth' in o.name.lower() or 'tongue' in o.name.lower()):
+                bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o
+                bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
+                bpy.ops.mesh.decimate(ratio=0.12 if 'teeth' in o.name.lower() else 0.35)
+                bpy.ops.object.mode_set(mode='OBJECT')
+                # un colore solo, avorio o rosa (la foto dei denti di MakeHuman, scurita dietro le labbra, sembrava nera)
+                o.data.materials.clear()
+                o.data.materials.append(materiale('denti', lin((226, 214, 190)), 0.35) if 'teeth' in o.name.lower() else materiale('lingua', lin((176, 86, 82)), 0.5))
     corpo = next(o for o in rig.children if o.type == 'MESH' and proxy in o.name)
 
     # --- chi è e come veste: lo decide il ruolo
@@ -799,9 +997,18 @@ def crea(var):
     # --- le forme del volto, dal corpo base al proxy e alle sopracciglia (poi il corpo base si toglie)
     try:
         bers = [(corpo, 0.02)] + [(o, 0.015) for o in rig.children if o.type == 'MESH' and ('brow' in o.name.lower() or 'lash' in o.name.lower())]
+        bers += [(o, 0.0) for o in rig.children if o.type == 'MESH' and ('teeth' in o.name.lower() or 'tongue' in o.name.lower())]
         forme_volto(base, bers)
     except Exception as e:
+        import traceback; traceback.print_exc()
         print('VOLTO non fatto:', e)
+    # gli occhi che girano e la barba (1° dicembre 2026)
+    try: occhi_separati(rig)
+    except Exception as e: print('OCCHI non separati:', e)
+    try: barba(rig, corpo, var, sp, capelli_tinta, r2)
+    except Exception as e:
+        import traceback; traceback.print_exc()
+        print('BARBA non fatta:', e)
     # --- via il corpo ad alta risoluzione e gli oggetti di servizio
     bpy.data.objects.remove(base, do_unlink=True)
     for o in rig.children:
@@ -821,7 +1028,7 @@ def esporta(rig, file):
     for img in bpy.data.images:
         if not img.size[0]: continue
         nome = img.name.lower()
-        lato = 128 if 'eye' in nome and 'brow' not in nome else 256 if 'brow' in nome or 'lash' in nome else 512 if img.name != 'pelle' and 'diffuse' in nome and 'skinned' not in nome else 1024
+        lato = 128 if ('eye' in nome and 'brow' not in nome) or 'teeth' in nome or 'tongue' in nome else 256 if 'brow' in nome or 'lash' in nome else 512 if img.name != 'pelle' and 'diffuse' in nome and 'skinned' not in nome else 1024
         if max(img.size) > lato:
             img.scale(lato, lato)
     bpy.ops.object.select_all(action='DESELECT')

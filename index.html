@@ -30,6 +30,7 @@
       <button id="b-visita-inizio" class="grande primario" data-t-html="avvio.visita">Visita guidata<small>dieci tappe, pochi minuti</small></button>
       <button id="entra" class="grande" data-t-html="avvio.esplora">Esplora da solo<small>vai dove vuoi</small></button>
     </div>
+    <button id="b-percorso-inizio" class="leggi" data-t="percorso.apri">In classe: percorso tra le botteghe</button>
     <button class="torna-gioco" hidden title="Chiude la città e torna alla schermata del gioco" data-t-title="gioco.torna.t">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
       <span data-t="gioco.torna">Torna al gioco</span>
@@ -54,6 +55,7 @@
 </header>
 
 <div id="vicino" hidden></div>
+<button id="parla" hidden></button>
 <div id="avviso" role="status" hidden></div>
 <div id="mappa" hidden>
   <button id="mappa-piccola" aria-label="Apri la pianta della città" data-t-aria="mappa.apri"><canvas width="216" height="216"></canvas></button>
@@ -108,12 +110,15 @@
 </aside>
 
 <aside id="racconto" class="sinistra" hidden aria-label="Il racconto" aria-live="polite"></aside>
+<aside id="dialogo" class="sinistra" hidden aria-label="Parla con un artigiano" data-t-aria="dialogo.titolo" aria-live="polite"></aside>
+<aside id="percorso" class="sinistra" hidden aria-label="Percorso tra le botteghe" data-t-aria="percorso.titolo"></aside>
 <aside id="visita" class="sinistra" hidden aria-label="La visita guidata" aria-live="polite"></aside>
 
 <aside id="elenco" class="destra" hidden>
   <button class="chiudi" aria-label="Chiudi l'elenco" data-t-aria="elenco.chiudi">×</button>
   <h2 data-t="elenco.titolo">Vai a…</h2>
   <button id="b-visita-elenco" class="leggi" data-t="elenco.visita">Ricomincia la visita guidata</button>
+  <button id="b-percorso-elenco" class="leggi" data-t="percorso.apri">In classe: percorso tra le botteghe</button>
   <ul id="elenco-luoghi"></ul>
 </aside>
 
@@ -122,8 +127,9 @@
   <h2 data-t="aiuto.titolo">Come si usa</h2>
   <ul class="aiuti" data-t-html="aiuto.lista">
     <li><b>Camminare</b>Tocca o clicca la strada dove vuoi andare: ci vai a piedi, girando gli angoli da solo.</li>
-    <li><b>Guardarti intorno</b>Trascina con il dito o con il mouse.</li>
+    <li><b>Guardarti intorno</b>Trascina con il dito o con il mouse.</li><li><b>Con due dita</b>Allargale per avvicinarti, stringile per tornare indietro, ruotale per girarti; dall'alto, trascinale in su per salire.</li>
     <li><b>Andare in un luogo</b>«Vai a…» apre l'elenco dei luoghi. Ogni luogo ha una scheda con le fonti.</li>
+    <li><b>Parlare con gli artigiani</b>Nei giorni di lavoro, avvicinati a chi lavora e premi «Parla» (o il tasto P). Li trovi in «Vai a…», sotto «Botteghe e mestieri».</li>
     <li><b>Vedere dall'alto</b>Premi «Dall'alto», poi tocca un punto della città per volarci sopra.</li>
     <li><b>Sapere che cosa è certo</b>«Che cosa è certo» colora ogni edificio secondo quanto ne sappiamo.</li>
     <li><b>La linea del tempo</b>«1216», «1300» e «Oggi» mostrano lo stesso punto in tre momenti: la città del delitto, quella dei cronisti che lo raccontano, e com'è adesso. Per passare fra il 1216 e il 1300 la città si ricostruisce, e ci vuole un po'.</li>
@@ -166,6 +172,7 @@
   <label class="riga interruttore"><span data-t="imp.testo">Testo più grande</span><input type="checkbox" id="i-testo"></label>
   <label class="riga interruttore"><span data-t-html="imp.movimento">Movimento ridotto<small>il passo non ondeggia, niente dissolvenze</small></span><input type="checkbox" id="i-movimento"></label>
   <label class="riga interruttore" id="riga-voce"><span data-t-html="imp.voce">Leggi ad alta voce le tappe<small>con la voce del dispositivo</small></span><input type="checkbox" id="i-voce"></label>
+  <label class="riga interruttore"><span data-t-html="imp.scorre">L'ora va avanti da sola<small>il 10 febbraio: un minuto vero, mezz'ora in città</small></span><input type="checkbox" id="i-scorre" checked></label>
   <label class="riga interruttore"><span data-t="imp.mappa">Mappa nell'angolo</span><input type="checkbox" id="i-mappa" checked></label>
   <label class="riga interruttore"><span data-t-html="imp.pioggia">Pioggia<small>scelta d'atmosfera: il tempo di quel giorno non lo sappiamo</small></span><input type="checkbox" id="i-pioggia"></label>
 </aside>

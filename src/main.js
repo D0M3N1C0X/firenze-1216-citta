@@ -2,6 +2,7 @@ import {
   AgXToneMapping, Clock, PCFShadowMap, PerspectiveCamera, SRGBColorSpace, Scene, WebGLRenderer
 } from 'three';
 import { creaPioggia } from './collana/pioggia.js';
+import { installaFoschiaAltezza } from './collana/foschia.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
@@ -20,9 +21,9 @@ import { GIORNATA_PREDEFINITA, GIORNATE } from './dati/giornate.js';
 import { SCENE } from './dati/scene.js';
 import { figureNegliInterni } from './dati/interni.js';
 import { COPIONE } from './dati/copione.js';
-import { creaMateriali, impostaAnisotropia } from './mondo/materiali.js';
+import { creaMateriali, impostaAnisotropia, impostaQuotaMuri } from './mondo/materiali.js';
 import { Cielo, NUVOLE_U } from './mondo/cielo.js';
-import { creaAcqua, creaTerreno, quota, quotaPianura, impostaStrade } from './mondo/terreno.js';
+import { creaAcqua, creaTerreno, quota, quotaPianura, impostaStrade, VICINO } from './mondo/terreno.js';
 import { costruisciCampi } from './mondo/campi.js';
 import { MONDO, mondoDi } from './mondo/dove.js';
 import { preparaCampo } from './mondo/fiume.js';
@@ -37,10 +38,15 @@ import { costruisciMura, costruisciPalizzata, ipotesiLatoSud } from './mondo/mur
 import { caricaAlberi, creaVegetazione } from './mondo/vegetazione.js';
 import { CaseBlender, caricaCase } from './mondo/case-blender.js';
 import { mascheraStrade } from './mondo/strade-suolo.js';
+import { AttrezziInMano, caricaAttrezzi } from './mondo/attrezzi.js';
 import { Vita, caricaVita, segnaArredo, vitaDiStrada } from './mondo/vita.js';
 import { Campagna, caricaCampagna, lottizzaCampi, segnaRecinti, stagioneDi } from './mondo/campagna.js';
-import { costruisciMestieri, figureDeiMestieri, grigliaDeiMestieri, suoniDeiMestieri } from './mondo/mestieri.js';
+import { StradeVive, caricaStradeVive, stradeVive } from './mondo/strade-vive.js';
+import { impostaFango, vieVicine } from './mondo/uso-strade.js';
+import { merceDeiMestieri } from './mondo/interni-botteghe.js';
+import { costruisciMestieri, figureDeiMestieri, grigliaDeiMestieri, postiDiChiCompra, suoniDeiMestieri, VIE_MERCATO } from './mondo/mestieri.js';
 import { Abitanti } from './mondo/abitanti.js';
+import { ORARI, PASSO_OROLOGIO, VitaQuotidiana } from './mondo/vita-quotidiana.js';
 import { costruisciOggi, diradaAlberi, postoLibero } from './mondo/oggi.js';
 import { COLORI_RESTA, oggiDi } from './dati/oggi-luoghi.js';
 import { caricaAnimali, caricaFigure } from './mondo/figure.js';
@@ -51,7 +57,10 @@ import { Controlli } from './controlli.js';
 import { Interfaccia } from './ui/interfaccia.js';
 import { t } from './ui/lingua.js';
 import { Racconto } from './ui/racconto.js';
+import { Dialogo } from './ui/dialogo.js';
 import { Visita } from './ui/visita.js';
+import { PercorsoBotteghe } from './ui/percorso-botteghe.js';
+import { GIORNATA_PERCORSO } from './dati/percorso-botteghe.js';
 import { Mappa } from './ui/mappa.js';
 import { TAPPE } from './dati/visita.js';
 
@@ -96,6 +105,9 @@ if (!document.createElement('canvas').getContext('webgl2')) {
   document.querySelector('.scelte-avvio').hidden = true;
   throw new Error('WebGL 2 non disponibile');
 }
+// la foschia si dirada salendo (collana/foschia.js, scelta d'aspetto): la
+// piana dell'Arno sfuma, Fiesole e San Miniato restano più netti
+installaFoschiaAltezza({ metri: 1, base: 0, spessore: 150, fondo: 0.5 });
 const renderer = new WebGLRenderer({ antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: params.has('cattura') });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
@@ -116,7 +128,9 @@ if (scenaIniziale?.vista && mondoDi(scenaIniziale) !== MONDO) {
   location.replace('?' + params.toString());
 }
 // le scene del copione e la visita sono nel 1216: chi ci arriva dal 1300 torna al 1216
-if (NEL_1300 && (scenaIniziale || params.has('racconto') || params.has('visita'))) { params.delete('epoca'); location.replace('?' + params.toString()); }
+if (NEL_1300 && (scenaIniziale || params.has('racconto') || params.has('visita') || params.has('percorso'))) { params.delete('epoca'); location.replace('?' + params.toString()); }
+// ?percorso=breve&classe=studente: il percorso tra le botteghe, dal link del docente
+const conPercorso = params.has('percorso') && !scenaIniziale && MONDO === 'citta';
 // le giornate dell'epoca: nel 1300 c'è solo il 1° maggio (dati/giornate.js)
 const giornataDellEpoca = g => g && (g.epoca || '1216') === EPOCA ? g : null;
 let giornata = giornataDellEpoca(GIORNATE[params.get('giorno')]) || giornataDellEpoca(GIORNATE[scenaIniziale?.giornata]) || GIORNATE[MONDO === 'campi' ? 'gennaio' : NEL_1300 ? 'maggio' : GIORNATA_PREDEFINITA];
@@ -134,6 +148,7 @@ let epoca = '1216', oggi = null, costruendoOggi = null;
 const ui = new Interfaccia({
   entra,
   visita: () => apriVisita(),
+  percorso: () => apriPercorso(),
   certezza: on => impostaCertezza(on),
   giorno: id => { if (MONDO === 'citta' && id !== giornata.id) impostaGiornata(id); },
   volo: on => mondo.controlli.impostaVolo(on),
@@ -142,8 +157,9 @@ const ui = new Interfaccia({
   inVolo: () => mondo?.controlli.volo,
   ora: h => { ora = h; impostaOra(); },
   vai: l => vaiA(l),
+  artigiano: id => vaiArtigiano(id),
   qualita: v => { if (v !== qualita) cambiaQualita(); },
-  racconto: () => { if (NEL_1300) return ricostruisci('1216', { racconto: '' }); visita.chiudi(false); racconto.alterna(); },
+  racconto: () => { if (NEL_1300) return ricostruisci('1216', { racconto: '' }); visita.chiudi(false); percorso.chiudi(); racconto.alterna(); },
   movimentoRidotto: on => { movimentoRidotto = on; if (mondo) mondo.controlli.movimentoRidotto = on; },
   leggiTappe: on => { visita.leggiDaSola = on; },
   mappa: on => mappa?.mostra(on),
@@ -151,9 +167,10 @@ const ui = new Interfaccia({
 });
 // Su schermi mobili, in assenza di una preferenza salvata, si parte dal profilo
 // bilanciato: evita di attivare subito GTAO, ombre ad alta risoluzione e DPR 2.
+// Lo stesso per chi arriva dal link del percorso: i computer di scuola sono spesso modesti.
 const preferenzaQualita = ui.qualitaScelta;
 const mobilePerDefault = matchMedia('(max-width: 768px), (any-pointer: coarse)').matches;
-qualita = qualitaIniziale(preferenzaQualita, mobilePerDefault);
+qualita = qualitaIniziale(preferenzaQualita, mobilePerDefault || conPercorso);
 renderer.setPixelRatio(qualita === 'alta' ? Math.min(devicePixelRatio, 2) : 1);
 ui.segna('#seg-qualita', qualita); // l'indicatore deve riflettere il profilo realmente attivo
 ui.applicaPreferenze();
@@ -165,6 +182,11 @@ const racconto = new Racconto({
   aperto: on => ui.statoRacconto(on)
 });
 // la visita guidata (dati/visita.js): a ogni tappa la città porta nel punto di vista
+// parlare con gli artigiani nelle botteghe (dati/artigiani.js)
+const dialogo = new Dialogo({
+  inizia: f => mondo.abitanti.conversa(f, camera.position),
+  finisce: f => mondo.abitanti.conversa(f, null)
+});
 let certezzaDallaVisita = false;
 const visita = new Visita({
   vai: t => vaiTappa(t),
@@ -179,6 +201,20 @@ const visita = new Visita({
   }
 });
 visita.leggiDaSola = ui.leggiTappe;
+// il percorso tra le botteghe, per la classe (dati/percorso-botteghe.js)
+const percorso = new PercorsoBotteghe({
+  apertura: vista => vaiPercorso(() => collocaVista(mondo.controlli, vista)),
+  vai: tappa => vaiPercorso(() => vaiArtigiano(tappa.chi[0], true)),
+  parla: async id => {
+    dialogo.chiudi();
+    await vaiPercorso(() => vaiArtigiano(id, true), false);
+    dialogo.avvicina(mondo.abitanti.figure.find(f => f.artigiano === id) || null);
+    dialogo.apri();
+  },
+  aperto: on => { document.body.classList.toggle('in-percorso', on); if (!on) dialogo.chiudi(); },
+  avviso: testo => ui.avviso(testo, 6000)
+});
+if (conPercorso) ui.soloEsplora('percorso.entra');
 if (scenaIniziale) ui.scenaIniziale(t('scena.dalGioco', { id: scenaIniziale.id, t: COPIONE[scenaIniziale.id].titolo }));
 // chi arriva dal gioco (?gioco) ci torna con un pulsante. Il gioco apre la città in una scheda
 // nuova: chiuderla riporta alla sua schermata, con la partita dov'era
@@ -225,7 +261,9 @@ async function costruisci() {
   };
   await passo('Impasto la calce e cuocio i coppi…');
   // le figure si caricano mentre si fa il resto; se mancano si usano quelle generate
-  const figure = caricaFigure().catch(e => { console.warn('figure di Blender non caricate:', e); return null; });
+  const ricca = qualita === 'alta' && MONDO === 'citta';      // più persone diverse, sui computer che ce la fanno
+  const attrezziPronti = MONDO === 'citta' ? caricaAttrezzi().catch(e => { console.warn('attrezzi non caricati:', e); return null; }) : null;
+  const figure = caricaFigure(ricca).catch(e => { console.warn('figure di Blender non caricate:', e); return null; });
   const bestie = caricaAnimali().catch(e => { console.warn('animali di Blender non caricati:', e); return null; });
   // il kit edilizio (finestre, porte, botteghe, pozzi): senza, le case usano forme semplici
   const kit = params.has('senzakit') ? null : caricaKit().catch(e => { console.warn('kit edilizio non caricato:', e); return null; });
@@ -238,6 +276,7 @@ async function costruisci() {
   // viti, siepi, graticci e ortaggi (strumenti/campagna/campagna.py): senza, restano i colori dei campi e il grano
   const modelliCampagna = params.has('senzamodelli') ? null : caricaCampagna().catch(e => { console.warn('modelli della campagna non caricati:', e); return null; });
   // la prova della vita di strada (?vita): attrezzi e arredo preparati per l'app Unity
+  const modelliVive = MONDO !== 'citta' || params.has('senzavive') || params.has('vita') ? null : caricaStradeVive().catch(e => { console.warn('strade vissute non caricate:', e); return null; });
   const modelliVita = params.has('vita') ? caricaVita().catch(e => { console.warn('vita di strada non caricata:', e); return null; }) : null;
   await Promise.all([
     kit, monumentiBlender, alberiBlender, caseBlender, modelliCampagna, modelliVita,
@@ -305,9 +344,10 @@ async function costruisci() {
   // i mestieri dei giorni di lavoro: banchi, botteghe allestite, chi vende e chi compra
   const mestieri = costruisciMestieri(cantiere, griglia, lotti, strade);
   console.info(`mestieri: ${mestieri.panni} botteghe di panni, ${mestieri.figure} figure ai banchi`);
+  merceDeiMestieri(mestieri.artigiani);      // sugli scaffali, la merce del mestiere
 
   // le case di Blender, per istanze, su tutti i lotti «casa» della città e dei borghi
-  const caseB = MONDO === 'citta' && await caseBlender ? new CaseBlender(scene, [...lotti, ...borghi], { festa: giornata.festa, griglia }) : null;
+  const caseB = MONDO === 'citta' && await caseBlender ? new CaseBlender(scene, [...lotti, ...borghi], { festa: giornata.festa, griglia, via: vieVicine(strade) }) : null;
 
   // la campagna coltivata lungo le strade fuori porta, e il colore dei campi sul terreno (mondo/campagna.js)
   const campagna = MONDO === 'citta' && !params.has('senzacampi') ? new Campagna(scene, {
@@ -315,6 +355,11 @@ async function costruisci() {
     terreno: terreno.vicino, griglia, stagione: stagioneDi(giornata.doy)
   }) : null;
   if (campagna) segnaRecinti(griglia, campagna.lott);      // siepi e graticci fermano chi cammina
+  // le strade vissute: carretti, botti, panni stesi, animali (mondo/strade-vive.js); non dove ci sono i banchi dei mestieri
+  let vive = null;
+  if (await modelliVive) {
+    grigliaDeiMestieri(griglia, false); vive = stradeVive({ lotti, borghi, strade, griglia }); grigliaDeiMestieri(griglia, true);
+  }
   // la vita di strada (?vita): arredo lungo le facciate, gente con un gesto, insegne, stemmi (mondo/vita.js)
   let vita = null;
   if (MONDO === 'citta' && await modelliVita) {
@@ -329,6 +374,7 @@ async function costruisci() {
   await passo('La gente esce di casa…');
   // dove si cammina: il ponte, il pavimento di Santa Reparata, altrimenti il terreno
   const quotaIn = (x, z) => sulPonte(x, z) ?? quotaPavimento(x, z) ?? quota(x, z);
+  impostaQuotaMuri(quota, VICINO);     // il piede dei muri sporco, alla quota del terreno
   modelli = params.has('manichini') ? null : await figure;
   animali = modelli ? await bestie : null;
   const controlli = new Controlli(camera, renderer.domElement, griglia, quotaIn, opzComandi());
@@ -339,6 +385,11 @@ async function costruisci() {
   else controlli.colloca(20, -46, 2.62, -0.02);
 
   mondo = { cielo, acqua, griglia, cantiere, monumenti, lotti, strade, controlli, quotaIn, suoni: new Suoni(), mestieri, alberi, vegetazione, case: caseB, campagna, vita };
+  if (vive) mondo.vive = new StradeVive(scene, vive, await modelliVive, animali, { griglia, massimo: qualita === 'alta' ? 28 : 12 });
+  await attrezziPronti;
+  mondo.mani = new AttrezziInMano(scene);
+  // banchi e cose per strada vanno nella griglia prima della gente, che cerca subito i suoi percorsi
+  mondo.vive?.giornata(giornata.festa); grigliaDeiMestieri(griglia, giornata.festa);
   mondo.abitanti = creaAbitanti();
   creaZuffa();
   impostaGiornata(giornata.id, { ora });
@@ -367,12 +418,12 @@ async function costruisci() {
 function ricostruisci(e, altri = {}) {
   const u = new URL(location.href);
   if (e === '1216') u.searchParams.delete('epoca'); else u.searchParams.set('epoca', e);
-  for (const k of ['scena', 'racconto', 'visita', 'giorno', 'ora', 'gioco']) u.searchParams.delete(k);
+  for (const k of ['scena', 'racconto', 'visita', 'percorso', 'classe', 'tappa', 'giorno', 'ora', 'gioco']) u.searchParams.delete(k);
   const c = mondo?.controlli;
   if (c && !c.volo) u.searchParams.set('da', `${c.pos.x.toFixed(1)},${c.pos.z.toFixed(1)},${c.yaw.toFixed(2)}`);
   u.searchParams.set('subito', '');
   for (const [k, v] of Object.entries(altri)) u.searchParams.set(k, v);
-  ui.avviso(t(altri.racconto !== undefined || altri.visita !== undefined ? 'tempo.racconto' : 'tempo.ricostruisco', { e }), 60000);
+  ui.avviso(t(altri.racconto !== undefined || altri.visita !== undefined || altri.percorso !== undefined ? 'tempo.racconto' : 'tempo.ricostruisco', { e }), 60000);
   // con pausa() e non con un setTimeout, che il browser può rallentare fino a non partire più
   pausa().then(() => location.assign(u));
 }
@@ -422,6 +473,7 @@ async function costruisciCampiMondo(passo, figure, bestie, t0) {
   await passo('Gli invitati prendono posto…');
   modelli = params.has('manichini') ? null : await figure;
   animali = modelli ? await bestie : null;
+  impostaQuotaMuri(campi.quotaIn, { x: 0, z: 0, lato: 2000 });
   const controlli = new Controlli(camera, renderer.domElement, griglia, campi.quotaIn, opzComandi());
   collocaVista(controlli, scenaIniziale?.vista || campi.partenza);
   mondo = { cielo, acqua: null, griglia, cantiere, monumenti: null, lotti: [], strade: [], controlli, quotaIn: campi.quotaIn, suoni: new Suoni(), campi };
@@ -446,21 +498,28 @@ function creaAbitanti() {
       fermi: C.fermi, cavalliFermi: C.cavalli
     });
   }
+  // con le immagini belle metà gente in più, e una parte resta fra il ponte e il mercato, dove si lavora e si vende (ipotesi)
+  const quanta = params.has('gente') ? +params.get('gente') : Math.round(giornata.gente * (qualita === 'alta' ? 1.5 : 1));
   const abitanti = new Abitanti(scene, mondo.strade, mondo.griglia, mondo.quotaIn, {
     modelli,
     animali,
     // muli, asini e cavalli: più nei giorni di lavoro che a Pasqua (ipotesi)
     numeroAnimali: Math.round(+(params.get('gente') || giornata.gente) * (giornata.festa ? 0.04 : 0.09)),
     numeroCavalieri: Math.round(+(params.get('gente') || giornata.gente) * (giornata.festa ? 0.025 : 0.035)),
-    numero: +(params.get('gente') || giornata.gente),
+    numero: quanta,
+    centro: NEL_1300 ? null : { x: 60, z: -210, r: 215, parte: 0.4 },
     raggio: 5000,             // tutta la città, fino ai borghi: le strade sono già solo quelle
-    extra: [{ punti: [PONTE_ASSE.A, PONTE_ASSE.B], larghezza: 5.5 }],
+    extra: [{ punti: [PONTE_ASSE.A, PONTE_ASSE.B], larghezza: 5.5 }, ...(NEL_1300 ? [] : VIE_MERCATO)],
     gruppi: giornata.gruppi,
     // in chiesa e nella torre degli Amidei (dati/interni.js); ai banchi nei giorni di lavoro (mondo/mestieri.js)
-    fermi: [...figureNegliInterni(giornata), ...figureDeiMestieri(giornata).fermi, ...(modelli && mondo.vita ? mondo.vita.persone(giornata.festa) : [])],
+    fermi: [...figureNegliInterni(giornata), ...figureDeiMestieri(giornata, Boolean(modelli)).fermi, ...(modelli && mondo.vita ? mondo.vita.persone(giornata.festa) : [])],
     seduti: figureDeiMestieri(giornata).seduti,
     cavalliFermi: figureDeiMestieri(giornata).cavalliFermi
   });
+  // nel 1216 ognuno ha la sua giornata: chi lavora, chi compra, chi porta merci, chi si incontra (mondo/vita-quotidiana.js)
+  mondo.quotidiana = modelli && !NEL_1300 ? new VitaQuotidiana(abitanti, { lavoro: !giornata.festa, lotti: mondo.lotti, banchi: postiDiChiCompra(giornata), ora }) : null;
+  mondo.mani?.togli();
+  if (modelli) mondo.mani?.daiA(abitanti.figure);          // chi lavora nelle botteghe
   if (modelli && mondo.vita) { mondo.vita.attacca(abitanti, giornata.festa); mondo.vita.portano(abitanti); }      // gli attrezzi in mano
   return abitanti;
 }
@@ -480,6 +539,14 @@ function creaZuffa() {
 }
 const OROLOGIO_SERA = 12 / 3600;          // ore della città per secondo vero
 let tOrologio = 0;
+/** Nei giorni di lavoro l'ora scorre da sola, ma non mentre si legge, si parla o si guarda altro. */
+const tempoFermo = () => !ui.scorre || !mondo.controlli.attivo || racconto.aperto || visita.aperta || percorso.aperto || dialogo.aperto || epoca === 'oggi' || certezzaAccesa || params.has('cattura');
+function scorriGiornata(dt) {
+  if (!mondo.quotidiana?.lavoro || tempoFermo()) return;
+  ora += dt * PASSO_OROLOGIO;
+  if (ora >= giornata.oraMax) { ora = alba(giornata.doy) - 0.3; ui.avviso(t('avviso.nuovoGiorno'), 6000); impostaOra(); }
+  if ((tOrologio += dt) > 1) { tOrologio = 0; impostaOra(); const r = document.querySelector('#cursore-ora'); if (r && !r.matches(':active')) r.value = ora; }
+}
 
 /** Cambia giornata (giornate.js): sole, foschia, botteghe, campane, gente. */
 function impostaGiornata(id, opz = {}) {
@@ -497,8 +564,10 @@ function impostaGiornata(id, opz = {}) {
   mondo.campagna?.stagione(stagioneDi(g.doy));
   if (epoca === 'oggi') mostra1216(false);
   mondo.suoni.giornata(g);
-  if (MONDO === 'citta') { grigliaDeiMestieri(mondo.griglia, g.festa); mondo.suoni.mestieri(suoniDeiMestieri(g)); }
+  impostaFango(g.doy);
+  if (MONDO === 'citta') { mondo.vive?.giornata(g.festa); grigliaDeiMestieri(mondo.griglia, g.festa); mondo.suoni.mestieri(suoniDeiMestieri(g)); mondo.siLavora = true; }
   if (cambia) {
+    dialogo.chiudi(); dialogo.avvicina(null);
     mondo.abitanti.distruggi();
     mondo.abitanti = creaAbitanti();
     creaZuffa();
@@ -513,6 +582,8 @@ function mostra1216(on) {
   mondo.case?.visibili(on);
   mondo.campagna?.visibili(on);
   mondo.vita?.visibili(on);
+  mondo.vive?.visibili(on && !certezzaAccesa);
+  mondo.mani?.visibili(on && !certezzaAccesa);
   if (on) { mondo.cantiere.giornata(giornata); mondo.cantiere.certezza(certezzaAccesa); }
   mondo.abitanti.visibili(on && !certezzaAccesa);
   mondo.suoni.mestieri(on ? suoniDeiMestieri(giornata) : []);
@@ -565,6 +636,10 @@ function impostaOra() {
   if (!mondo) return;
   mondo.cielo.imposta(ora);
   mondo.acqua?.material.uniforms.sunDirection.value.copy(mondo.cielo.dir);
+  mondo.case?.orario(ora);
+  // l'incudine, le monete e il brusio del mercato solo quando c'è chi lavora
+  const siLavora = !mondo.quotidiana || (ora > 7.5 && ora < ORARI.smettono[1]);
+  if (siLavora !== mondo.siLavora && epoca !== 'oggi') { mondo.siLavora = siLavora; if (MONDO === 'citta') mondo.suoni.mestieri(siLavora ? suoniDeiMestieri(giornata) : []); }
   ui.ora(formatoOra(ora), oraCanonica(ora, giornata.doy));
 }
 
@@ -638,20 +713,41 @@ function entra(modo) {
   mondo.controlli.attivo = true;
   mondo.suoni.avvia(camera);
   if (scenaIniziale || params.has('racconto')) racconto.apri(scenaIniziale?.id);
+  else if (conPercorso) percorso.apriDa(params);
   else if (modo === 'visita' && MONDO === 'citta') apriVisita();
+  else if (modo === 'percorso') apriPercorso();
   else if (!params.has('subito')) ui.avviso(t('avviso.inizio'), 7000);
 }
 
 function impostaCertezza(on) {
   certezzaAccesa = on;
   ui.statoCertezza(on);
-  mondo.cantiere.certezza(on); mondo.case?.certezza(on); mondo.campagna?.certezza(on); mondo.abitanti.visibili(!on);
+  mondo.cantiere.certezza(on); mondo.case?.certezza(on); mondo.campagna?.certezza(on); mondo.vive?.visibili(!on); mondo.abitanti.visibili(!on); mondo.mani?.visibili(!on);
 }
 
 function apriVisita() {
   if (NEL_1300) return ricostruisci('1216', { visita: '' });
-  racconto.chiudi();
+  racconto.chiudi(); percorso.chiudi();
   visita.apri(0);
+}
+
+/** Il percorso tra le botteghe: nel 1216, senza altri pannelli aperti a sinistra. */
+function apriPercorso() {
+  if (NEL_1300) return ricostruisci('1216', { percorso: '' });
+  racconto.chiudi(); visita.chiudi(false); dialogo.chiudi();
+  percorso.apri();
+}
+
+/** Una tappa del percorso: il giorno di lavoro, i colori della certezza spenti, poi davanti all'artigiano. */
+async function vaiPercorso(colloca, sfuma = !movimentoRidotto) {
+  if (epoca === 'oggi') await impostaEpoca('1216');
+  dialogo.chiudi();
+  const velo = document.getElementById('dissolvenza');
+  if (sfuma) { velo.classList.add('su'); await new Promise(r => setTimeout(r, 280)); }
+  if (giornata.id !== GIORNATA_PERCORSO.id || ora < ORARI.pieno[0] || ora > ORARI.pieno[1]) impostaGiornata(GIORNATA_PERCORSO.id, { ora: GIORNATA_PERCORSO.ora });
+  if (certezzaAccesa) impostaCertezza(false);
+  await colloca();
+  if (sfuma) { mondo.controlli.aggiorna(0.016); velo.classList.remove('su'); }
 }
 
 /** Una tappa della visita: si va nel punto di vista, con una breve dissolvenza. */
@@ -665,6 +761,51 @@ async function vaiTappa(t) {
   if (t.certezza && !certezzaAccesa) { certezzaDallaVisita = true; impostaCertezza(true); }
   if (!t.certezza && certezzaDallaVisita) { certezzaDallaVisita = false; impostaCertezza(false); }
   if (sfuma) { mondo.controlli.aggiorna(0.016); velo.classList.remove('su'); }
+}
+
+/**
+ * In classe si sta un po' più indietro, per vedere tutta la bottega ma sempre
+ * entro la distanza per parlare, e di lato se un cliente copre l'artigiano.
+ */
+function postoInClasse(a, q) {
+  const verso = Math.atan2(q[0] - a.x, q[1] - a.z);
+  const coperto = p => mondo.abitanti.figure.some(f => {
+    if (!f.fermo || f.artigiano === a.id) return false;
+    const dx = p[0] - a.x, dz = p[1] - a.z, l = Math.hypot(dx, dz), s = ((f.x - a.x) * dx + (f.z - a.z) * dz) / l;
+    return s > 0.4 && s < l && Math.abs((f.x - a.x) * dz - (f.z - a.z) * dx) / l < 0.6;
+  });
+  for (const lato of [0, 0.35, -0.35, 0.7, -0.7]) for (const r of [4.6, 4, 3.5]) {
+    const p = [a.x + Math.sin(verso + lato) * r, a.z + Math.cos(verso + lato) * r];
+    if (mondo.griglia.percorribile(...p) && !coperto(p)) return p;
+  }
+  return q;
+}
+
+/** Davanti a un artigiano che lavora; se è festa si passa al giorno di lavoro. */
+async function vaiArtigiano(id, inClasse = false) {
+  const a = mondo?.mestieri?.artigiani.find(x => x.id === id);
+  if (!a) return;
+  if (epoca === 'oggi') await impostaEpoca('1216');
+  if (giornata.festa) { impostaGiornata('febbraio'); ui.avviso(t('avviso.botteghe'), 7000); }
+  // prima delle 8 e dopo le 16 può non essere al suo posto
+  if (mondo.quotidiana && (ora < ORARI.pieno[0] || ora > ORARI.pieno[1])) { ora = 9.5; ui.giornata(giornata, alba(giornata.doy), ora); impostaOra(); }
+  let q = postoLibero(mondo.griglia, ...a.davanti) || a.davanti;
+  if (inClasse) q = postoInClasse(a, q);
+  mondo.controlli.impostaVolo(false); ui.statoVolo(false);
+  // e la bottega resta a destra del pannello, dove sullo schermo c'è posto
+  const scarto = inClasse && innerWidth > 640 ? 0.3 : 0;
+  mondo.controlli.colloca(q[0], q[1], Math.atan2(-(a.x - q[0]), -(a.z - q[1])) + scarto, -0.06);
+}
+/** L'artigiano più vicino con cui parlare, entro cinque metri (già in conversazione: sette). */
+function artigianoVicino(p) {
+  if (epoca === 'oggi' || certezzaAccesa || mondo.controlli.volo) return null;
+  let best = null, bd = 5;
+  for (const f of mondo.abitanti.figure) {
+    if (!f.artigiano || f.nascosto || !f.fermo) continue;       // chi è a casa o per strada non è al lavoro
+    const d = Math.hypot(f.x - p.x, f.z - p.z) - (f === dialogo.figura ? 2 : 0);
+    if (d < bd) { bd = d; best = f; }
+  }
+  return best;
 }
 
 function vaiA(l) {
@@ -730,13 +871,17 @@ function ciclo() {
       ora = Math.min(giornata.oraMax, ora + dt * OROLOGIO_SERA);
       if ((tOrologio += dt) > 1) { tOrologio = 0; impostaOra(); const r = document.querySelector('#cursore-ora'); if (r) r.value = ora; }
     }
+    scorriGiornata(dt);
     mondo.zuffa?.aggiorna(dt, ora);
+    if (!mondo.abitanti.nascosti) mondo.quotidiana?.aggiorna(dt, ora, camera.position);
     mondo.abitanti.aggiorna(dt, camera.position);
     mondo.cantiere.aggiornaLod(camera.position);
     mondo.vegetazione?.aggiorna?.(camera.position);
     mondo.case?.aggiorna(camera.position);
     mondo.campagna?.aggiorna(camera.position);
     mondo.vita?.aggiorna(camera.position);
+    mondo.vive?.aggiorna(dt, camera.position);
+    mondo.mani?.aggiorna(camera.position);
     mondo.suoni.aggiorna(dt, camera, mondo.abitanti);
     if (mappa && c.attivo) mappa.aggiorna(camera.position.x, camera.position.z, c.yaw);
     if ((tHud += dt) > 0.25) {
@@ -747,7 +892,13 @@ function ciclo() {
         const d = Math.hypot(camera.position.x - l.pos[0], camera.position.z - l.pos[1]);
         if (d < l.raggio && d < bd) { bd = d; best = l; }
       }
-      ui.luogoVicino(c.attivo && !racconto.aperto && !visita.aperta ? best : null);
+      if (MONDO === 'citta') {
+        const f = c.attivo && !racconto.aperto && !visita.aperta ? artigianoVicino(camera.position) : null;
+        if (dialogo.aperto && f !== dialogo.figura) dialogo.chiudi();
+        else if (dialogo.aperto) mondo.abitanti.conversa(f, camera.position);
+        dialogo.avvicina(f);
+      }
+      ui.luogoVicino(c.attivo && !dialogo.aperto && !racconto.aperto && !visita.aperta && !percorso.aperto ? best : null);
     }
     composer.render(dt);
   }
@@ -756,12 +907,18 @@ function ciclo() {
 // per le verifiche dalla console: ?debug
 if (params.has('debug')) window.citta = {
   renderer, scene, camera, get mondo() { return mondo; }, get oggi() { return oggi; }, impostaEpoca, get composer() { return composer; }, get giornata() { return giornata; }, impostaGiornata, racconto, vaiScena,
-  get figure() { return modelli; }, get animali() { return animali; }, tempi: tempiCaricamento, visita, ui,
+  get figure() { return modelli; }, get animali() { return animali; }, tempi: tempiCaricamento, visita, percorso, ui, dialogo, vaiArtigiano,
   /** Salva un fotogramma a piena risoluzione (solo con il server di sviluppo). */
   async cattura(nome = 'cattura') {
     composer.render(0.016);
     const url = renderer.domElement.toDataURL('image/png');
     return (await fetch('/__cattura?nome=' + nome, { method: 'POST', body: url })).text();
+  },
+  /** Fa passare dei secondi della giornata senza disegnarli (mondo/vita-quotidiana.js). */
+  avanza(secondi) {
+    for (let k = 0; k < secondi * 20; k++) { ora += 0.05 * PASSO_OROLOGIO; mondo.quotidiana?.aggiorna(0.05, ora, camera.position); mondo.abitanti.aggiorna(0.05, camera.position); }
+    impostaOra();
+    return mondo.quotidiana?.conta();
   },
   /** Mette l'osservatore in un punto e lo fa guardare in una direzione. */
   guarda(x, z, yaw, pitch = 0, y) {

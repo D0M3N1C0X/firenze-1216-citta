@@ -68,6 +68,13 @@ CLIP_UNITY = {
     'cade': ('90_16.bvh', 'evento:1.6-6.0'), 'si_inginocchia': ('23_03.bvh', 'evento:0.0-6.8'),
     # chi gioca, in terza persona (24 novembre 2026): la corsa e la corsetta, a cicli come la camminata
     'corre': ('09_01.bvh', 'ciclo'), 'corsetta': ('16_35.bvh', 'ciclo'),
+    # 1° dicembre 2026 («fermi ma vivi», «gesti mentre parlano»): le descrizioni sono quelle dell'indice CMU
+    'litiga': ('18_10.bvh', 'tratto'), 'litiga2': ('19_11.bvh', 'tratto'),              # quarrel - angry hand gestures
+    'discute2': ('80_48.bvh', 'tratto'), 'scrolla': ('111_25.bvh', 'tratto'),           # arguing; shrug
+    'fermo2': ('111_28.bvh', 'tratto'), 'fermo3': ('113_21.bvh', 'tratto'),             # standing still
+    'aspetta': ('40_10.bvh', 'tratto'), 'si_guarda_intorno': ('77_04.bvh', 'tratto'),   # wait for bus; looking around
+    'ride_forte': ('80_44.bvh', 'tratto'), 'piange_forte': ('80_45.bvh', 'tratto'),     # laughing; crying
+    'saluta_mano': ('141_16.bvh', 'tratto'),                                            # wave hello
 }
 if os.environ.get('GENTE') == 'unity':
     CLIP.update(CLIP_UNITY)

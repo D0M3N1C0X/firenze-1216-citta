@@ -425,5 +425,105 @@
    "1216"
   ],
   "triangoli_lod1": 36
+ },
+ {
+  "nome": "tettoia",
+  "triangoli": 452,
+  "tipo": "mestiere",
+  "livello": "ipotesi",
+  "fasi": [
+   "1216"
+  ],
+  "triangoli_lod1": 108
+ },
+ {
+  "nome": "telaio",
+  "triangoli": 3830,
+  "tipo": "mestiere",
+  "livello": "ipotesi",
+  "fasi": [
+   "1216"
+  ],
+  "triangoli_lod1": 700
+ },
+ {
+  "nome": "tintoria",
+  "triangoli": 7044,
+  "tipo": "mestiere",
+  "livello": "ipotesi",
+  "fasi": [
+   "1216"
+  ],
+  "triangoli_lod1": 424
+ },
+ {
+  "nome": "stenditoio",
+  "triangoli": 84,
+  "tipo": "mestiere",
+  "livello": "ipotesi",
+  "fasi": [
+   "1216"
+  ],
+  "triangoli_lod1": 84
+ },
+ {
+  "nome": "panno_steso",
+  "triangoli": 1676,
+  "tipo": "mestiere",
+  "livello": "ipotesi",
+  "fasi": [
+   "1216"
+  ],
+  "triangoli_lod1": 108
+ },
+ {
+  "nome": "forno",
+  "triangoli": 1254,
+  "tipo": "mestiere",
+  "livello": "ipotesi",
+  "fasi": [
+   "1216"
+  ],
+  "triangoli_lod1": 274
+ },
+ {
+  "nome": "osteria",
+  "triangoli": 1756,
+  "tipo": "mestiere",
+  "livello": "ipotesi",
+  "fasi": [
+   "1216"
+  ],
+  "triangoli_lod1": 808
+ },
+ {
+  "nome": "legnaiolo",
+  "triangoli": 604,
+  "tipo": "mestiere",
+  "livello": "ipotesi",
+  "fasi": [
+   "1216"
+  ],
+  "triangoli_lod1": 296
+ },
+ {
+  "nome": "cantiere_muro",
+  "triangoli": 8728,
+  "tipo": "mestiere",
+  "livello": "ipotesi",
+  "fasi": [
+   "1216"
+  ],
+  "triangoli_lod1": 432
+ },
+ {
+  "nome": "filatrice",
+  "triangoli": 1268,
+  "tipo": "mestiere",
+  "livello": "ipotesi",
+  "fasi": [
+   "1216"
+  ],
+  "triangoli_lod1": 240
  }
 ]

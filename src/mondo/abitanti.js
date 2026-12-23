@@ -73,12 +73,41 @@ export const POSA_SEDUTA = {
   Spine: [0.1, 0, 0]
 };
 
+/* I gesti di chi lavora seduto: un piccolo movimento sopra POSA_SEDUTA,
+   calcolato qui perché fra i movimenti registrati non ce n'è uno da seduti
+   al telaio o con il fuso. Rende le rotazioni da aggiungere al riposo. */
+const onda = (t, T, f = 0) => Math.sin((t / T + f) * Math.PI * 2);
+const GESTI = {
+  // la navetta passa da una mano all'altra, poi un colpo di cassa; i piedi sui pedali
+  tesse(t) {
+    const a = onda(t, 2.6), colpo = Math.max(0, onda(t, 1.3, 0.3)) ** 4, su = 0.95 - 0.12 * colpo;
+    return { LeftArm: [su, -0.7, -0.4 - 0.18 * a], RightArm: [su, 0.7, 0.4 - 0.18 * a], LeftForeArm: [0.1 + 0.15 * a + 0.4 * colpo, 0, 0], RightForeArm: [0.1 - 0.15 * a + 0.4 * colpo, 0, 0],
+      LeftLeg: [1.3 + 0.12 * a, 0, 0], RightLeg: [1.3 - 0.12 * a, 0, 0], Spine: [0.16 + 0.05 * colpo, 0, 0.03 * a], Neck: [0.22, 0.12 * a, 0] };
+  },
+  // la rocca nella sinistra, alta; la destra tira il filo e fa girare il fuso
+  fila(t) {
+    const a = onda(t, 3.4);
+    return { LeftArm: [0.4, -0.7, -0.5], LeftForeArm: [1.4, 0, 0], RightArm: [0.15 + 0.1 * a, 0.75, 0.4], RightForeArm: [0.75 + 0.3 * a, 0, 0], Spine: [0.06, 0, 0], Neck: [0.18, -0.12 + 0.1 * a, 0] };
+  },
+  // le mani sulla tavola: una tiene, l'altra sposta le monete
+  conta(t) {
+    const a = onda(t, 1.9), b = onda(t, 7);
+    return { LeftArm: [0.75, -0.55, -0.5], RightArm: [0.75 + 0.06 * a, 0.55, 0.5 + 0.1 * a], LeftForeArm: [0.1, 0, 0], RightForeArm: [0.1 + 0.15 * b, 0, 0], Spine: [0.16, 0, 0], Neck: [0.28 + 0.06 * b, 0.1 * b, 0] };
+  },
+  // il boccale alla bocca ogni tanto, e intanto si chiacchiera
+  beve(t) {
+    const su = Math.max(0, Math.min(1, 1.6 * onda(t, 9) - 0.6)), b = onda(t, 5.3);
+    return { LeftArm: [0.75, -0.55, -0.6], LeftForeArm: [0.15, 0, 0], RightArm: [0.75 + 0.45 * su, 0.55 - 0.15 * su, 0.5], RightForeArm: [0.15 + 1.35 * su, 0, 0], Spine: [0.1 - 0.06 * su, 0, 0], Neck: [-0.12 * su, 0.25 * b, 0] };
+  }
+};
+
 /** Applica POSA_SELLA (o una posa data) alla copia di una figura. */
 export function posaInSella(r, posa = POSA_SELLA) {
   const q = new Quaternion(), e = new Euler(), { ossa, riposo } = r.userData;
   for (const [nome, [x, y, z]] of Object.entries(posa))
     if (ossa[nome]) ossa[nome].quaternion.copy(riposo[nome]).multiply(q.setFromEuler(e.set(x, y, z)));
 }
+const angolo = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 /* ------------------------------------------------------ costruttore */
 class Corpo {
@@ -308,6 +337,26 @@ function grafo(strade, extra, raggio) {
   };
   for (const s of strade) if (!s.area) aggiungi(s.punti, s.larghezza);
   for (const e of extra) aggiungi(e.punti, e.larghezza);
+  // dove una strada finisce in mezzo a un'altra l'incrocio non c'era, e interi quartieri restavano staccati:
+  // si spezza il tratto attraversato e si uniscono (22 dicembre 2026)
+  const stacca = (i, j) => { nodi[i].vicini = nodi[i].vicini.filter(v => v.n !== j); nodi[j].vicini = nodi[j].vicini.filter(v => v.n !== i); };
+  const lega = (i, j, larg) => { nodi[i].vicini.push({ n: j, larg }); nodi[j].vicini.push({ n: i, larg }); archi.push([i, j, larg]); };
+  for (let i = 0; i < nodi.length; i++) {
+    const n = nodi[i];
+    if (n.vicini.length !== 1) continue;
+    let best = null;
+    archi.forEach(([a, b, larg], k) => {
+      if (a === i || b === i) return;
+      const A = nodi[a], B = nodi[b], dx = B.x - A.x, dz = B.z - A.z, t = Math.max(0, Math.min(1, ((n.x - A.x) * dx + (n.z - A.z) * dz) / (dx * dx + dz * dz || 1)));
+      const d = Math.hypot(A.x + dx * t - n.x, A.z + dz * t - n.z);
+      if (d < larg / 2 + 2 && (!best || d < best.d)) best = { k, a, b, larg, t, d };
+    });
+    if (!best) continue;
+    const { k, a, b, larg, t } = best, L = Math.hypot(nodi[b].x - nodi[a].x, nodi[b].z - nodi[a].z);
+    // vicino a un capo ci si lega a quello; altrimenti la strada attraversata passa da qui
+    if (t * L < 3 || (1 - t) * L < 3) { const c = t < 0.5 ? a : b; if (!n.vicini.some(v => v.n === c)) lega(i, c, larg); continue; }
+    stacca(a, b); archi.splice(k, 1); lega(a, i, larg); lega(i, b, larg);
+  }
   return { nodi, archi };
 }
 
@@ -327,12 +376,19 @@ export class Abitanti {
     if (!modelli) for (let i = 0; i < (opz.varianti || 48); i++) varianti.push(creaFigura(1000 + i));
     const altezza = v => modelli ? v.info.altezza : v.altezza;
     const archi = g.archi.filter(([a, b]) => g.nodi[a].vicini.length + g.nodi[b].vicini.length > 2);
+    // una parte della gente resta dove si vende e si lavora (opz.centro: { x, z, r, parte })
+    const c = opz.centro, alCentro = n => Math.hypot(n.x - c.x, n.z - c.z) < c.r;
+    const archiCentro = c ? archi.filter(([a, b]) => alCentro(g.nodi[a]) && alCentro(g.nodi[b])) : [];
+    this.alCentro = c ? alCentro : null; this.archiCentro = archiCentro;
     for (let i = 0; i < (opz.numero ?? 140); i++) {
       const v = varianti[i % varianti.length];
-      const [a, b, larg] = R.scegli(archi.length ? archi : g.archi);
+      const inCentro = archiCentro.length > 0 && i < (opz.numero ?? 140) * c.parte;
+      const [a, b, larg] = R.scegli(inCentro ? archiCentro : archi.length ? archi : g.archi);
       const f = modelli ? this.nuovaModello(v, R, 'cammina') : this.nuova(v, R);
+      f.inCentro = inCentro;
       f.da = a; f.a = b; f.t = R(); f.corsiaMax = Math.max(0, larg / 2 - 0.6); f.corsia = R.tra(-1, 1) * f.corsiaMax * 0.7;
-      f.vel = (f.clipVel ? f.clipVel * R.tra(0.9, 1.1) : R.tra(0.95, 1.35)) * (altezza(v) / 1.68);
+      f.ritmo = f.clipVel ? R.tra(0.9, 1.1) : R.tra(0.95, 1.35);
+      f.vel = (f.clipVel || 1) * f.ritmo * (altezza(v) / 1.68);
       if (f.azione && f.clipVel) f.azione.timeScale = f.vel / f.clipVel;
       this.figure.push(f);
     }
@@ -341,13 +397,14 @@ export class Abitanti {
     const animali = opz.animali;
     if (animali && modelli) {
       const tipi = ['mulo', 'asino', 'mulo', 'cavallo', 'asino'].filter(t => animali[t]);
-      const guide = this.figure.filter(f => f.modello);
+      // nobili e religiosi non conducono muli da soma
+      const guide = this.figure.filter(f => f.modello && !['cavaliere', 'nobildonna', 'chierico', 'monaco'].includes(f.variante.info.ruolo));
       for (let i = 0; i < Math.min(opz.numeroAnimali || 0, guide.length, 40); i++) {
         const guida = guide[(i * 7) % guide.length];
         if (guida.conduce) continue;
         const a = this.nuovoAnimale(animali[tipi[i % tipi.length]], R);
         a.guida = guida; guida.conduce = a;
-        guida.vel = a.clipVel * R.tra(0.92, 1.04);
+        guida.vel = guida.velFissa = a.clipVel * R.tra(0.92, 1.04);
         if (guida.azione && guida.clipVel) guida.azione.timeScale = guida.vel / guida.clipVel;
         a.vel = guida.vel;
         this.figure.push(a);
@@ -374,7 +431,7 @@ export class Abitanti {
     if (modelli) {
       for (const p of opz.fermi || []) {
         const f = this.nuovaModello(R.scegli(perRuolo(p.ruoli)), R, p.clip || 'fermo');
-        Object.assign(f, { fermo: true, x: p.x, z: p.z, dir: p.dir, parla: R.tra(0, 10) });
+        Object.assign(f, { fermo: true, x: p.x, z: p.z, dir: p.dir, parla: R.tra(0, 10), artigiano: p.artigiano, attrezzi: p.attrezzi, punta: p.punta, posto: p });
         this.figure.push(f);
       }
       for (const p of opz.seduti || []) this.figure.push(this.nuovaSeduta(R.scegli(perRuolo(p.ruoli)), R, p));
@@ -433,8 +490,9 @@ export class Abitanti {
     azione.time = R() * clip.duration;
     const info = this.infoMov?.[clip.name] || {};
     return {
-      mesh: radice, maglie, mixer, azione, clipVel: info.velocita ? info.velocita * v.scala : 0, ombra: true, accum: 0,
-      x: 0, z: 0, dir: 0, fermo: false, sfasa: R.tra(0, 100), v: { altezza: v.info.altezza }, modello: true
+      mesh: radice, maglie, mixer, azione, clip: v.clip, clipVel: info.velocita ? info.velocita * v.scala : 0, ombra: true, accum: 0,
+      x: 0, z: 0, dir: 0, fermo: false, sfasa: R.tra(0, 100), v: { altezza: v.info.altezza }, modello: true, variante: v,
+      passo: ruolo === 'cammina' ? clip.name : 'cammina2', ritmo: 1
     };
   }
 
@@ -452,8 +510,102 @@ export class Abitanti {
     // il bacino sulla panca: piano della panca a 0,45 m dal pavimento
     return {
       mesh: r, maglie, x: p.x, z: p.z, dir: p.dir, yFisso: p.y + 0.45 + 0.07 - anche, fermo: true, statico: true,
-      ombra: true, accum: 0, sfasa: R.tra(0, 100), v: { altezza: v.info.altezza }, modello: true
+      ombra: true, accum: 0, sfasa: R.tra(0, 100), v: { altezza: v.info.altezza }, modello: true,
+      gesto: GESTI[p.gesto], artigiano: p.artigiano, attrezzi: p.attrezzi, posto: p, variante: v
     };
+  }
+
+  /* --- per la giornata (mondo/vita-quotidiana.js): fermarsi, seguire una via, tornare a girare per le strade --- */
+
+  /** Passa a un altro movimento, sfumando. */
+  movimento(f, nome, sfuma = 0.35) {
+    const c = f.clip?.[nome] || f.clip?.fermo;
+    if (!f.mixer || !c) return;
+    const info = this.infoMov?.[c.name] || {};
+    if (!f.animale) f.clipVel = info.velocita ? info.velocita * f.variante.scala : 0;
+    if (f.azione.getClip() !== c) {
+      const a = f.mixer.clipAction(c);
+      a.reset().play(); a.timeScale = 1; a.crossFadeFrom(f.azione, sfuma, false);
+      f.azione = a;
+    }
+    if (f.clipVel && !f.animale) f.vel = f.velFissa ?? f.clipVel * f.ritmo * (f.v.altezza / 1.68);
+  }
+  /** Si ferma con un movimento sul posto, oppure riprende a camminare. */
+  ferma(f, si, nome) {
+    f.fermo = si;
+    this.movimento(f, si ? nome : f.inMano?.includes('sacco') ? 'porta' : f.passo);
+  }
+  /** Segue una via [{ x, z, larg }]; in fondo, «poi». Con «daCapo» parte dal primo punto. */
+  segui(f, punti, poi, daCapo = false) {
+    f.punti = punti.length > 1 ? punti : [punti[0], punti[0]]; f.k = 0; f.t = 0; f.arrivo = poi; f.sulGrafo = false; f.meta = null;
+    f.corsiaMax = Math.max(0, punti[0].larg / 2 - 0.6);
+    if (daCapo) { f.x = punti[0].x; f.z = punti[0].z; f.inizio = false; f.corsia = 0; }
+    f.corsiaScelta = (f.sfasa % 1) * 1.4 - 0.7;             // ognuno la sua corsia, non tutti in fila in mezzo alla strada
+    this.ferma(f, false);
+  }
+  /** Torna a girare per le strade, dal tratto più vicino (Vie.aggancia). */
+  torna(f, p) {
+    const avanti = Math.sin(f.dir) * (this.g.nodi[p.b].x - this.g.nodi[p.a].x) + Math.cos(f.dir) * (this.g.nodi[p.b].z - this.g.nodi[p.a].z) >= 0;
+    f.da = avanti ? p.a : p.b; f.a = avanti ? p.b : p.a; f.t = avanti ? p.t : 1 - p.t;
+    f.punti = null; f.meta = null; f.sulGrafo = true; f.corsiaMax = Math.max(0, p.larg / 2 - 0.6);
+    this.ferma(f, false);
+  }
+  /** In un tratto di strada a caso: del centro, se è una persona del centro. */
+  aCaso(f, R) {
+    const l = f.inCentro && this.archiCentro.length ? this.archiCentro : this.g.archi, [a, b, larg] = R.scegli(l);
+    Object.assign(f, { da: a, a: b, t: R(), punti: null, meta: null, sulGrafo: true, inizio: false, corsiaMax: Math.max(0, larg / 2 - 0.6) });
+    f.corsia = R.tra(-0.7, 0.7) * f.corsiaMax;
+    this.ferma(f, false);
+  }
+  /** La stessa persona di una figura seduta, in piedi: per andare e tornare dal lavoro. */
+  gemello(f) {
+    const g = this.nuovaModello(f.variante, rng(Math.round(f.sfasa * 1000)), 'fermo');
+    Object.assign(g, { fermo: true, nascosto: true, x: f.x, z: f.z, dir: f.dir });
+    g.mesh.visible = false;
+    this.figure.push(g);
+    return g;
+  }
+
+  /** Chi lavora si ferma e si volta verso chi gli parla (ui/dialogo.js); con null torna al lavoro. */
+  conversa(f, cam) {
+    if (!f) return;
+    if (cam) {
+      f.conversa = { x: cam.x, z: cam.z };
+      f.dirLavoro ??= f.dir;
+    } else f.conversa = null;
+    if (!f.mixer || !f.clip?.parla || !!cam === !!f.azioneLavoro) return;
+    const da = f.azione, a = cam ? f.mixer.clipAction(f.clip.parla) : f.azioneLavoro;
+    f.azioneLavoro = cam ? da : null;
+    if (a === da) return;
+    a.reset().play(); a.crossFadeFrom(da, 0.5, false); f.azione = a;
+  }
+
+  /** Chi sta seduto: il gesto del mestiere, oppure la testa verso chi parla. */
+  muoviSeduto(f, dt) {
+    const { ossa, riposo } = f.mesh.userData, q = this.q ||= new Quaternion(), e = this.e ||= new Euler();
+    f.attento = Math.max(0, Math.min(1, (f.attento || 0) + (f.conversa ? dt : -dt) * 2));
+    const t = this.tempo + f.sfasa, posa = f.gesto ? f.gesto(t) : {};
+    const volta = f.conversa ? Math.max(-1.2, Math.min(1.2, angolo(Math.atan2(f.conversa.x - f.x, f.conversa.z - f.z) - f.dir))) : (f.voltaPrima || 0);
+    f.voltaPrima = volta;
+    const m = {};
+    for (const n of new Set([...Object.keys(POSA_SEDUTA), ...Object.keys(posa), 'Neck', 'Head'])) {
+      const a = posa[n] || POSA_SEDUTA[n] || [0, 0, 0], b = n === 'Neck' || n === 'Head' ? [0, volta * 0.5, 0] : POSA_SEDUTA[n] || a;
+      m[n] = a.map((v, i) => v + (b[i] - v) * f.attento);
+    }
+    for (const [n, r] of Object.entries(m)) if (ossa[n]) ossa[n].quaternion.copy(riposo[n]).multiply(q.setFromEuler(e.set(...r)));
+  }
+
+  /**
+   * Dove c'è un banco o una bottega si passa di lato: si guarda un metro e
+   * mezzo più avanti e, se è occupato, si cerca la corsia libera più vicina.
+   */
+  scansa(f, A, B, dx, dz, l) {
+    f.guarda = this.tempo + 0.3 + (f.sfasa % 1) * 0.1;
+    const s = Math.min(1, f.t + 1.5 / l), libera = c => this.griglia.percorribile(A.x + dx * s - dz / l * c, A.z + dz * s + dx / l * c, 0.25);
+    f.corsiaMeta = null;
+    if (libera(f.corsia)) return;
+    let best = Infinity;
+    for (let c = -f.corsiaMax; c <= f.corsiaMax + 1e-3; c += 0.4) if (Math.abs(c - f.corsia) < best && libera(c)) { best = Math.abs(c - f.corsia); f.corsiaMeta = c; }
   }
 
   /** Un animale di Blender: copia dello scheletro, andatura al passo (o un'altra). */
@@ -469,7 +621,7 @@ export class Abitanti {
     azione.time = R() * clip.duration;
     return {
       mesh: radice, maglie, mixer, azione, clipVel: v.info.passo?.velocita || 1.4, ombra: true, accum: 0,
-      x: 0, z: 0, dir: 0, fermo: false, sfasa: R.tra(0, 100), v: { altezza: 1.7 }, modello: true, animale: v.nome,
+      x: 0, z: 0, dir: 0, fermo: false, sfasa: R.tra(0, 100), v: { altezza: 1.7 }, modello: true, animale: v.nome, clip: v.clip,
       lato: R.vero(0.5) ? 1 : -1
     };
   }
@@ -512,7 +664,7 @@ export class Abitanti {
     cav.cavaliere = r;
   }
 
-  visibili(on) { for (const f of this.figure) f.mesh.visible = on; this.nascosti = !on; }
+  visibili(on) { for (const f of this.figure) f.mesh.visible = on && !f.nascosto; this.nascosti = !on; }
 
   /** Toglie tutte le figure dalla scena, per esempio quando cambia la giornata. */
   distruggi() {
@@ -526,6 +678,7 @@ export class Abitanti {
     const g = this.g;
     this.separa();
     for (const f of this.figure) {
+      if (f.nascosto) { f.mesh.visible = false; continue; }       // in casa
       if (f.guida) {
         // l'animale segue chi lo conduce: un passo indietro e di lato. Guarda
         // dove va e avanza solo quando è girato da quella parte: quando chi
@@ -542,14 +695,17 @@ export class Abitanti {
         const avanti = sx * Math.sin(f.dir) + sz * Math.cos(f.dir);
         if (avanti < 0) { sx -= avanti * Math.sin(f.dir); sz -= avanti * Math.cos(f.dir); }
         f.x += sx; f.z += sz;
-        if (f.azione) f.azione.timeScale = Math.max(0.3 * g.vel, (g.velEff ?? g.vel) * allineato) / f.clipVel;
-      } else if (!f.fermo) {
+        // chi lo conduce si è fermato a scaricare: sta fermo anche l'animale
+        const sta = g.fermo && dist < 0.4;
+        if (sta !== Boolean(f.sta)) { f.sta = sta; this.movimento(f, sta ? 'fermo' : 'passo', 0.5); }
+        if (f.azione) f.azione.timeScale = sta ? 1 : Math.max(0.3 * g.vel, (g.velEff ?? g.vel) * allineato) / f.clipVel;
+      } else if (!f.fermo && (f.punti || f.sulGrafo !== false)) {
         // avanza lungo l'arco; al nodo sceglie una strada nuova. Si avanza
         // solo nella misura in cui si guarda dove si va: in una svolta
         // stretta, o in fondo a un vicolo cieco dove si torna indietro, la
         // figura prima si gira quasi sul posto e poi riparte (prima arretrava
         // per qualche passo guardando avanti)
-        const A = g.nodi[f.da], Bn = g.nodi[f.a];
+        const A = f.punti ? f.punti[f.k] : g.nodi[f.da], Bn = f.punti ? f.punti[f.k + 1] : g.nodi[f.a];
         const L = Math.hypot(Bn.x - A.x, Bn.z - A.z) || 1;
         let dv = Math.atan2(Bn.x - A.x, Bn.z - A.z) - f.dir; dv = Math.atan2(Math.sin(dv), Math.cos(dv));
         const allineata = f.inizio ? Math.max(0, Math.cos(dv)) ** 2 : 1;
@@ -557,15 +713,23 @@ export class Abitanti {
         f.t += vel * dt / L;
         // mentre si gira fa piccoli passi: il passo non si ferma del tutto
         if (f.azione && f.clipVel) f.azione.timeScale = Math.max(0.3 * f.vel, vel) / f.clipVel;
-        if (f.t >= 1) {
+        if (f.t >= 1 && f.punti) {
+          f.t = 0;
+          if (++f.k >= f.punti.length - 1) { const poi = f.arrivo; f.punti = f.arrivo = null; poi?.(); continue; }
+          f.corsiaMax = Math.max(0, f.punti[f.k].larg / 2 - 0.6);
+          if (f.corsiaMax) f.corsia = f.corsiaScelta * f.corsiaMax;
+        } else if (f.t >= 1) {
           const prima = f.da; f.da = f.a; f.t = 0;
-          const scelte = g.nodi[f.da].vicini.filter(v => v.n !== prima);
+          let scelte = g.nodi[f.da].vicini.filter(v => v.n !== prima);
+          if (f.inCentro) { const c = scelte.filter(v => this.alCentro(g.nodi[v.n])); if (c.length) scelte = c; else if (this.alCentro(g.nodi[f.da]) && g.nodi[prima]) scelte = []; }
           const s = scelte.length ? scelte[Math.floor(Math.random() * scelte.length)] : { n: prima, larg: 3 };
           f.a = s.n; f.corsiaMax = Math.max(0, s.larg / 2 - 0.6);
         }
         f.corsia = Math.max(-f.corsiaMax, Math.min(f.corsiaMax, f.corsia));
-        const A2 = g.nodi[f.da], B2 = g.nodi[f.a];
+        const A2 = f.punti ? f.punti[f.k] : g.nodi[f.da], B2 = f.punti ? f.punti[f.k + 1] : g.nodi[f.a];
         const dx = B2.x - A2.x, dz = B2.z - A2.z, l = Math.hypot(dx, dz) || 1;
+        if (!(f.guarda > this.tempo)) this.scansa(f, A2, B2, dx, dz, l);
+        if (f.corsiaMeta != null) f.corsia += Math.max(-1.2 * dt, Math.min(1.2 * dt, f.corsiaMeta - f.corsia));
         const tx = A2.x + dx * f.t + (-dz / l) * f.corsia, tz = A2.z + dz * f.t + (dx / l) * f.corsia;
         const dirT = Math.atan2(dx, dz);
         if (!f.inizio) { f.x = tx; f.z = tz; f.dir = dirT; f.inizio = true; }
@@ -583,6 +747,15 @@ export class Abitanti {
         // un ciclo (due passi) ogni 1,64 volte l'altezza: circa 1,4 m per un adulto
         f.fase += mosso / (0.82 * f.v.altezza) * Math.PI;
       }
+      // chi si ferma a un banco o a parlare: gli ultimi passi, e si volta
+      if (f.fermo && f.meta) {
+        const k = Math.min(1, dt * 3);
+        f.x += (f.meta.x - f.x) * k; f.z += (f.meta.z - f.z) * k; f.dir += angolo(f.meta.dir - f.dir) * k;
+      }
+      if (f.dirLavoro !== undefined && !f.statico) {
+        const meta = f.conversa ? Math.atan2(f.conversa.x - f.x, f.conversa.z - f.z) : f.dirLavoro;
+        f.dir += angolo(meta - f.dir) * Math.min(1, dt * 4);
+      }
       const d = Math.hypot(f.x - cam.x, f.z - cam.z);
       const vis = d < 160;
       f.mesh.visible = vis;
@@ -592,7 +765,7 @@ export class Abitanti {
       if (f.modello) {
         const ombra = d < 50;
         if (ombra !== f.ombra) { f.ombra = ombra; for (const m of f.maglie) m.castShadow = ombra; }
-        if (f.statico) continue;
+        if (f.statico) { if (d < 45 && (f.gesto || f.conversa || f.attento)) this.muoviSeduto(f, dt); continue; }
         // da lontano si anima meno spesso, ma il tempo non si perde
         f.accum += dt;
         if (d > 70 && ((this.tempo * 20 + f.sfasa) | 0) % 3) continue;
@@ -607,14 +780,21 @@ export class Abitanti {
 
   /** Chi cammina non passa attraverso chi gli sta davanti: si sposta di lato o rallenta. */
   separa() {
-    const F = this.figure;
-    for (let i = 0; i < F.length; i++) {
-      const a = F[i];
-      if (a.fermo || a.guida) continue;
+    // si guarda solo nelle caselle vicine (un metro di lato), non tutta la città
+    const F = this.figure, caselle = this.caselle ||= new Map(), chiave = (i, j) => i * 65536 + j;
+    caselle.clear();
+    for (const b of F) {
+      if (b.nascosto) continue;
+      const k = chiave(Math.floor(b.x), Math.floor(b.z)), l = caselle.get(k);
+      if (l) l.push(b); else caselle.set(k, [b]);
+    }
+    for (const a of F) {
+      if (a.fermo || a.guida || a.nascosto) continue;
       a.velEff = a.vel;
-      for (let j = 0; j < F.length; j++) {
-        if (i === j) continue;
-        const b = F[j], dx = b.x - a.x, dz = b.z - a.z;
+      const ci = Math.floor(a.x), cj = Math.floor(a.z);
+      for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) for (const b of caselle.get(chiave(i, j)) || []) {
+        if (a === b) continue;
+        const dx = b.x - a.x, dz = b.z - a.z;
         if (dx * dx + dz * dz > 0.64) continue;
         if (b.fermo) { a.corsia += (a.corsia >= 0 ? 0.04 : -0.04); continue; }
         // b è davanti ad a? allora a rallenta e cambia corsia

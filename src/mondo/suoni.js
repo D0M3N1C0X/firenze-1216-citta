@@ -244,7 +244,7 @@ export class Suoni {
     if (this.gMercato) this.gMercato.gain.setTargetAtTime(this.fonti.some(f => f.tipo === 'mercato') ? 0.9 : 0, t, 1.2);
     // brusio: quante persone ci sono entro 18 m
     let n = 0;
-    if (abitanti?.figure) for (const f of abitanti.figure) if (Math.abs(f.x - p.x) < 18 && Math.abs(f.z - p.z) < 18) n++;
+    if (abitanti?.figure) for (const f of abitanti.figure) if (!f.nascosto && Math.abs(f.x - p.x) < 18 && Math.abs(f.z - p.z) < 18) n++;
     const obiettivo = Math.min(0.5, n * 0.045) * (0.75 + 0.25 * Math.sin(t * 0.37) * Math.sin(t * 0.11));
     this.brusio.gain.setTargetAtTime(obiettivo, t, 0.8);
   }

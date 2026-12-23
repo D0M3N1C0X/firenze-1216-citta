@@ -13,13 +13,14 @@
     "osm": "node scripts/osm-estrai.mjs",
     "osm-1300": "node scripts/osm-1300-estrai.mjs",
     "copione": "node scripts/copione-estrai.mjs",
-    "verifica": "node src/collana/collana.mjs verifica && node scripts/verifica.mjs && EPOCA=1300 node scripts/verifica-1300.mjs && node scripts/verifica-caricamento.mjs",
+    "verifica": "node src/collana/collana.mjs verifica && node scripts/verifica.mjs && node scripts/verifica-giornata.mjs && EPOCA=1300 node scripts/verifica-1300.mjs && node scripts/verifica-caricamento.mjs",
     "parametri": "node scripts/parametri-monumenti.mjs",
     "racconto": "node scripts/verifica-regia.mjs && node scripts/esporta-racconto.mjs",
     "oggi": "node scripts/esporta-oggi.mjs",
     "vedute": "node scripts/vedute.mjs",
     "unity": "node scripts/esporta-racconto.mjs && node scripts/esporta-unity.mjs && EPOCA=1300 node scripts/esporta-unity.mjs && node scripts/esporta-cantiere.mjs && EPOCA=1300 node scripts/esporta-cantiere.mjs && node scripts/esporta-oggi.mjs",
-    "app": "npm run build && node scripts/app-www.mjs && npx cap sync ios"
+    "app": "npm run build && node scripts/app-www.mjs && npx cap sync ios",
+    "voci": "node scripts/copione-voci.mjs"
   },
   "dependencies": {
     "three": "0.169.0"

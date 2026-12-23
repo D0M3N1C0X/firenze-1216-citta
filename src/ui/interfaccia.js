@@ -6,6 +6,7 @@ import { voce } from './voce.js';
 import { applicaTesti, fase as faseL, giornata as giornataL, impostaLingua, inglese, lang, ora as oraL, scheda as schedaL, schedaOggi, suLingua, t } from './lingua.js';
 import { COLORI_RESTA } from '../dati/oggi-luoghi.js';
 import { EPOCA } from '../mondo/epoca.js';
+import { ARTIGIANI, GRUPPI_ARTIGIANI } from '../dati/artigiani.js';
 import { creaAnnunci } from '../collana/annunci.js';
 
 // per i lettori di schermo (collana): il luogo vicino si annuncia
@@ -41,7 +42,7 @@ const DESTRA = ['#scheda', '#elenco', '#aiuto', '#impostazioni'];
 
 export class Interfaccia {
   /**
-   * @param {object} az azioni: entra(modo), visita(), certezza(on), volo(on), inVolo(), ora(h), vai(luogo),
+   * @param {object} az azioni: entra(modo), visita(), percorso(), certezza(on), volo(on), inVolo(), ora(h), vai(luogo),
    *   qualita(v), giorno(id), racconto(), movimentoRidotto(on), leggiTappe(on), mappa(on), lingua(l)
    */
   constructor(az) {
@@ -57,6 +58,8 @@ export class Interfaccia {
     // l'ingresso: si può scegliere anche prima che la città sia pronta
     $('#b-visita-inizio').addEventListener('click', () => this.scegli('visita'));
     $('#entra').addEventListener('click', () => this.scegli('esplora'));
+    $('#b-percorso-inizio').addEventListener('click', () => this.scegli('percorso'));
+    $('#b-percorso-elenco').addEventListener('click', () => { this.chiudiDestra(); az.percorso(); });
 
     $('#b-certezza').addEventListener('click', () => this.certezza());
     $('#b-volo').addEventListener('click', () => this.volo());
@@ -97,6 +100,10 @@ export class Interfaccia {
     pioggia.checked = ricordato('pioggia', false);
     pioggia.addEventListener('change', () => { ricorda('pioggia', pioggia.checked); az.pioggia?.(pioggia.checked); });
     this.pioggia = pioggia.checked;
+    // il 10 febbraio l'ora scorre e la gente vive la sua giornata (mondo/vita-quotidiana.js)
+    const scorre = $('#i-scorre');
+    scorre.checked = this.scorre = ricordato('scorre', true);
+    scorre.addEventListener('change', () => { ricorda('scorre', scorre.checked); this.scorre = scorre.checked; });
     const leggi = $('#i-voce'), mappa = $('#i-mappa');
     if (!voce.disponibile) $('#riga-voce').hidden = true;
     leggi.checked = ricordato('leggiTappe', false);
@@ -124,6 +131,8 @@ export class Interfaccia {
     this.disegnaLegenda();
     this.disegnaElenco();
     $('#elenco-luoghi').addEventListener('click', e => {
+      const a = e.target.closest('button[data-artigiano]');
+      if (a) { this.chiudiDestra(); return az.artigiano(a.dataset.artigiano); }
       const b = e.target.closest('button[data-id]');
       if (!b) return;
       const l = LUOGHI.find(x => x.id === b.dataset.id);
@@ -167,13 +176,18 @@ export class Interfaccia {
     const colore = l => (this.inOggi && COLORI_RESTA[schedaOggi(l)?.resta]) || LIVELLI[l.forma.livello].colore;
     const voceElenco = l => `<li><button data-id="${l.id}"><i style="background:${colore(l)}"></i>${esc(schedaL(l).nome)}</button></li>`;
     const porte = LUOGHI.filter(l => l.gruppo === 'porte');
-    $('#elenco-luoghi').innerHTML = LUOGHI.filter(l => !l.gruppo).map(voceElenco).join('') +
+    // gli artigiani con cui si parla (dati/artigiani.js), per gruppo: solo nella città del 1216
+    const lg = inglese() ? 1 : 0, chi = Object.entries(ARTIGIANI);
+    const botteghe = MONDO !== 'citta' || EPOCA !== '1216' || this.inOggi ? '' : `<li class="gruppo"><details><summary>${esc(t('elenco.botteghe', { n: chi.length }))}</summary><ul>${Object.entries(GRUPPI_ARTIGIANI)
+      .map(([g, nome]) => `<li class="sottotitolo">${esc(nome[lg])}</li>` + chi.filter(([, a]) => a.gruppo === g).map(([id, a]) => `<li><button data-artigiano="${id}"><i style="background:${LIVELLI.ipotesi.colore}"></i>${esc(a.nome[lg])}</button></li>`).join('')).join('')}</ul></details></li>`;
+    $('#elenco-luoghi').innerHTML = botteghe + LUOGHI.filter(l => !l.gruppo).map(voceElenco).join('') +
       (porte.length ? `<li class="gruppo"><details><summary>${esc(t('elenco.porte', { n: porte.length }))}</summary><ul>${porte.map(voceElenco).join('')}</ul></details></li>` : '');
   }
 
   /** Un solo pulsante d'ingresso (Campi, o chi arriva dal gioco su una scena). */
   soloEsplora(chiave) {
-    for (const id of ['#b-visita-inizio', '#b-visita-elenco', '#b-visita-aiuto']) $(id).hidden = true;
+    for (const id of ['#b-visita-inizio', '#b-visita-elenco', '#b-visita-aiuto', '#b-percorso-inizio']) $(id).hidden = true;
+    if (MONDO === 'campi') $('#b-percorso-elenco').hidden = true;
     const b = $('#entra');
     b.dataset.tHtml = chiave; b.innerHTML = t(chiave);
     b.classList.add('primario');
@@ -185,8 +199,8 @@ export class Interfaccia {
     this.scelta = modo;
     for (const id of ['#b-visita-inizio', '#entra']) $(id).setAttribute('aria-busy', 'true');
     // la conferma sta sul pulsante scelto, che si vede anche sugli schermi bassi
-    const b = $(modo === 'visita' ? '#b-visita-inizio' : '#entra');
-    b.querySelector('small').textContent = t('carico.entro');
+    const b = $(modo === 'visita' ? '#b-visita-inizio' : modo === 'percorso' ? '#b-percorso-inizio' : '#entra');
+    (b.querySelector('small') || b).textContent = t('carico.entro');
   }
 
   /** Il caricamento: frazione da 0 a 1, che cosa si sta facendo, quanto manca in secondi. */

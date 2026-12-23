@@ -1,4 +1,4 @@
-/* Generato da scripts/copione-estrai.mjs il 2026-11-01. Non modificare a mano.
+/* Generato da scripts/copione-estrai.mjs il 2026-12-09. Non modificare a mano.
    Fonte: storia/copione.md del progetto «Cosa fatta capo ha» (bozza 0.1 del 15 settembre 2026. Da provare su carta con un docente e da rivedere con un medievista.).
    Testi di Domenico Perroni, licenza CC BY 4.0. */
 
@@ -8,9 +8,9 @@ export const COPIONE = {
   "facoltativo": true,
   "testo": [
    "Firenze, gennaio. Per te è ancora l'anno 1215: a Firenze l'anno nuovo comincia il 25 marzo.",
-   "Sei il più giovane allievo di Sanzanome, giudice e notaio. Al suo banco si scrivono contratti, testamenti, paci tra famiglie. Oggi il maestro ti consegna un quaderno.",
+   "Sei il più giovane allievo di Sanzanome, giudice e notaio. Oggi il maestro ti consegna un quaderno.",
    "«Annota quello che accade in città. Ma annota anche come lo sai: se l'hai visto, se te l'hanno detto, e chi te l'ha detto. Prova subito: chi è il podestà quest'anno?»",
-   "Due uomini al banco rispondono insieme. Uno dice «messer Gherardo Orlandi», l'altro «messer Currado Orlandi»."
+   "Due uomini al banco rispondono insieme: uno dice «messer Gherardo Orlandi», l'altro «messer Currado Orlandi»."
   ],
   "scelte": [
    "Scrivi «Gherardo»",
@@ -93,7 +93,7 @@ export const COPIONE = {
  "I3": {
   "titolo": "A tavole sparecchiate",
   "testo": [
-   "Le tavole vengono tolte. Un servitore ti chiede una mano a portare fuori le panche. Da fuori senti un grido.",
+   "Le tavole vengono tolte e tu aiuti a portare fuori le panche. Da fuori senti un grido.",
    "Quando rientri, messer Oddo Arrighi si stringe il braccio e il sangue gli cola tra le dita. Messer Buondelmonte ha ancora il coltello in mano.",
    "Intorno, due voci. Uberto degli Infangati: «Oddo cercava la rissa da tutta la sera. Buondelmonte ha difeso l'onore di un amico.» Un uomo dei Fifanti: «L'ha colpito a freddo, a festa finita. Villanamente.»",
    "Stasera, cosa scrivi nel quaderno?"
@@ -189,10 +189,10 @@ export const COPIONE = {
  "II3": {
   "titolo": "Giovedì 10 febbraio",
   "testo": [
-   "Mattina presto. Dove si deve giurare la promessa è radunata la gente delle due parti; tu hai la pergamena pronta.",
-   "Messer Buondelmonte arriva a cavallo ed entra da Porta Santa Maria. Passa davanti a tutti e va a giurare la figlia dei Donati.",
+   "All'alba la gente delle due parti è radunata per la promessa; tu hai la pergamena pronta.",
+   "Messer Buondelmonte arriva a cavallo, entra da Porta Santa Maria e va a giurare la figlia dei Donati.",
    "La figlia di Lambertuccio resta lì, davanti a tutti. Le cronache non hanno conservato il suo nome.",
-   "La pergamena resta bianca. Nel quaderno, come scrivi quello che ha fatto Buondelmonte?",
+   "La pergamena resta bianca. Nel quaderno, come scrivi il suo gesto?",
    "In margine: «Pasqua cade il 10 aprile. Contando all'indietro, e quest'anno febbraio ha ventinove giorni, oggi è mercoledì.»"
   ],
   "scelte": [

@@ -6,8 +6,11 @@ import { mapWithConcurrency } from './caricamento.js';
 // i movimenti sono gli stessi e restano in public/figure/
 // con ?vita (la prova della vita di strada, mondo/vita.js): le 87 persone e i 40 movimenti preparati per l'app Unity
 const VITA = typeof location !== 'undefined' && new URLSearchParams(location.search).has('vita');
-const CARTELLA = VITA ? `./vita/gente/${NEL_1300 ? '1300' : '1216'}/` : NEL_1300 ? './figure-1300/' : './figure/';
-const MOVIMENTI = VITA ? './vita/gente/movimenti' : './figure/movimenti';
+// dal 22 dicembre 2026 i 40 movimenti servono sempre: nelle botteghe si lavora (mondo/botteghe.js)
+const cartella = ricca => VITA || (ricca && !NEL_1300) ? `./vita/gente/${NEL_1300 ? '1300' : '1216'}/` : NEL_1300 ? './figure-1300/' : './figure/';
+const MOVIMENTI = './vita/gente/movimenti';
+
+const HSL = {};
 
 /* =====================================================================
    LE FIGURE PRODOTTE IN BLENDER
@@ -19,7 +22,9 @@ const MOVIMENTI = VITA ? './vita/gente/movimenti' : './figure/movimenti';
    stesso. Cambia solo l'altezza delle anche, che si riscala per ognuna.
    ===================================================================== */
 
-export async function caricaFigure(avanzamento = () => {}) {
+/** @param {boolean} ricca con le immagini belle, 87 persone diverse invece di 36 (49 MB invece di 20) */
+export async function caricaFigure(ricca = false, avanzamento = () => {}) {
+  const CARTELLA = cartella(ricca);
   const loader = new GLTFLoader();
   const [elenco, infoMov, mov] = await Promise.all([
     fetch(CARTELLA + 'figure.json').then(r => r.json()),
@@ -39,6 +44,8 @@ export async function caricaFigure(avanzamento = () => {}) {
         if (m.transparent) { m.transparent = false; m.depthWrite = true; m.alphaTest = /low-poly/.test(m.name) ? 0 : 0.5; }
         // pelle e capelli: la tinta la decide lo script delle figure, una per
         // variante (la pelle MakeHuman «chiara» da sola risulterebbe pallida)
+        // le vesti: tinte vegetali su lana, un poco meno sature di come escono da Blender (22 dicembre 2026)
+        if (!m.map && !/pelle/.test(m.name)) { m.color.getHSL(HSL); m.color.setHSL(HSL.h, HSL.s * 0.72, HSL.l); }
         if (m.name === 'pelle') m.color.setRGB(...(info.pelle || [0.9, 0.76, 0.66]));
         if (/bob|short|braid|ponytail|long|eyebrow/i.test(m.name) && info.colore_capelli)
           m.color.setRGB(...info.colore_capelli.map(c => Math.min(1, c * 2.4)));

@@ -278,3 +278,47 @@ svg { width: 22px; height: 22px; flex: 0 0 22px; fill: none; stroke: currentColo
 .trecento-scheda blockquote p { margin: 0; font-family: var(--serif); font-style: italic; font-size: 16px; line-height: 1.45; }
 .trecento-scheda cite { display: block; font-style: normal; font-size: 13px; color: #6b5a42; margin-top: 3px; }
 .trecento-scheda small { display: block; font-size: 13px; color: #4a3e2c; margin-top: 2px; }
+
+/* ------------------------------------------ parlare con gli artigiani */
+#parla {
+  position: fixed; left: 50%; bottom: calc(var(--sopra-barra, 86px) + 8px); transform: translateX(-50%); z-index: 2; min-height: 48px; padding: 10px 20px;
+  border: 1px solid rgba(241, 235, 224, 0.35); border-radius: 24px; background: var(--vetro); color: var(--testo); font-family: var(--serif); font-size: 18px; font-weight: 600;
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); zoom: var(--zoom);
+}
+#parla kbd { margin-left: 8px; padding: 1px 8px; border: 1px solid currentColor; border-radius: 5px; font: 600 13px system-ui, sans-serif; opacity: 0.75; }
+#dialogo { top: auto; max-height: calc(100vh - var(--sopra-barra, 86px) - 90px); z-index: 4; }
+#dialogo h2 { margin: 0 44px 10px 0; font-family: var(--serif); font-size: 24px; line-height: 1.15; }
+#dialogo .domanda { margin: 0 0 8px; color: #6b5a42; }
+#dialogo blockquote { margin: 0 0 12px; font-family: var(--serif); font-size: 19px; line-height: 1.5; }
+#dialogo .fonte { margin: 0 0 14px; font-size: 14px; line-height: 1.45; color: #4a3e2c; }
+#dialogo .domande { display: grid; gap: 7px; }
+#dialogo .domande button { min-height: 44px; padding: 9px 14px; border: 1px solid #cdbb9a; border-radius: 10px; background: #fbf6ec; color: var(--inchiostro); font-size: 16px; text-align: left; }
+#dialogo .domande button:hover { background: #f1e6d0; }
+#dialogo .domande .fatta { color: #6b5a42; background: transparent; }
+#dialogo .inventato { margin: 12px 0 0; font-size: 13px; color: #6b5a42; }
+#elenco-luoghi .sottotitolo { margin: 8px 0 2px; font-size: 13px; color: #6b5a42; }
+@media (max-width: 640px) { #parla { bottom: calc(var(--sopra-barra, 86px) + 96px); } }
+
+/* ---------------------------------- il percorso tra le botteghe, in classe */
+#percorso { bottom: auto; max-height: calc(100vh - 72px - var(--sopra-barra, 86px)); }
+#percorso p, #percorso li { font-size: 17px; line-height: 1.5; }
+#percorso .sopra { font-size: 12.5px; }
+#percorso .punti { display: flex; gap: 5px; margin: 4px 0 12px; }
+#percorso .punti i { width: 9px; height: 9px; border-radius: 50%; background: #d8cbb4; }
+#percorso .punti i.fatto { background: #b0802a; }
+#percorso .punti i.qui { background: var(--scuro); transform: scale(1.25); }
+#percorso ol, #percorso ul { margin: 0; padding-left: 22px; }
+#percorso li { margin: 0 0 8px; }
+#percorso li p { margin: 0 0 4px; }
+#percorso .chiedi { margin: 0 0 6px; font-family: var(--serif); }
+#percorso .comincia { width: 100%; margin: 14px 0 4px; }
+#percorso .nota, #percorso .traccia-docente .fonte { font-size: 14px; line-height: 1.45; }
+#percorso .link-studenti { overflow-wrap: anywhere; user-select: all; }
+.traccia-docente { margin: 4px 0 10px; padding: 10px 14px; border-left: 4px solid #b0802a; border-radius: 0 8px 8px 0; background: rgba(176, 128, 42, 0.1); }
+#dialogo:not([hidden]) ~ #percorso { visibility: hidden; }      /* mentre si parla c'è solo il dialogo; poi il percorso torna */
+@media (max-width: 640px), (max-height: 560px) {
+  #percorso { top: auto; bottom: var(--sopra-barra, 86px); max-height: 50vh; }
+  #percorso p, #percorso li { font-size: 15.5px; }
+}
+#b-percorso-inizio { margin-top: 12px; }
+@media (min-width: 641px) { .in-percorso #parla { left: 70%; } }      /* fuori dal pannello del percorso */

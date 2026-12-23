@@ -1,5 +1,6 @@
 import { Mesh, MeshBasicMaterial, Raycaster, RingGeometry, Vector2, Vector3 } from 'three';
 import { trovaCammino } from './mondo/cammino.js';
+import { creaGesti } from './collana/gesti.js';
 
 /* =====================================================================
    COMANDI
@@ -9,6 +10,8 @@ import { trovaCammino } from './mondo/cammino.js';
      angoli (mondo/cammino.js); dall'alto, ci voli sopra;
    - trascina (dito o mouse) per guardarti intorno, come in una foto a
      360 gradi: si «prende» la scena e la si sposta;
+   - con due dita (collana/gesti.js): allargarle porta avanti, stringerle
+     indietro, ruotarle gira lo sguardo; in volo trascinarle in su fa salire;
    - con la tastiera: WASD o frecce, Maiusc per andare svelti, Q ed E per
      girarsi; in volo Spazio e C per salire e scendere.
 
@@ -72,6 +75,33 @@ export class Controlli {
     dom.addEventListener('pointerup', su);
     dom.addEventListener('pointercancel', su);
     dom.addEventListener('contextmenu', e => e.preventDefault());
+
+    // due dita: le dita a distanza doppia valgono circa 4 m a piedi, 110 m in volo
+    this.gesti = creaGesti(dom, {
+      // le dita già giù non contano più come tocco: alzandole non si parte
+      inizio: () => { for (const s of this.punt.values()) s.mosso = true; this.ferma(); this.opz.gesto?.(); },
+      muovi: ({ scala, rot, dy }) => {
+        if (!this.attivo) return;
+        const passo = Math.log(scala);
+        this.yaw -= rot;
+        this.giraAuto = false;
+        const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw);
+        if (this.volo) {
+          const c = Math.cos(this.pitch), l = passo * 160;
+          this.pos.x += fx * c * l; this.pos.z += fz * c * l;
+          this.pos.y += Math.sin(this.pitch) * l - dy * 0.5;
+        } else {
+          // a piccoli passi: un pizzico svelto non deve saltare un muro
+          const l = passo * 6, n = Math.ceil(Math.abs(l) / 0.25), g = this.griglia, p = this.pos;
+          for (let i = 0; i < n; i++) {
+            const mx = fx * l / n, mz = fz * l / n;
+            if (g.percorribile(p.x + mx, p.z + mz)) { p.x += mx; p.z += mz; }
+            else if (g.percorribile(p.x + mx, p.z)) p.x += mx;
+            else if (g.percorribile(p.x, p.z + mz)) p.z += mz;
+          }
+        }
+      }
+    });
 
     // il segno dove si va: un anello sulla strada
     if (opz.scene) {

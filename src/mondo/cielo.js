@@ -76,8 +76,9 @@ export class Cielo {
     this.sole.shadow.radius = 3;          // bordi delle ombre più morbidi (con PCFShadowMap, main.js)
     scene.add(this.sole, this.sole.target);
 
-    // un filo di luce dal basso: il riflesso del suolo e dei muri chiari
-    this.rimbalzo = new HemisphereLight(0x9fb2c8, 0x6b5a45, 0.25);
+    // la luce che rimbalza sui muri e sulla terra: nelle vie strette è lei, calda, a riempire l'ombra. Solo con il
+    // cielo le strade in ombra diventavano blu come acqua (22 dicembre 2026)
+    this.rimbalzo = new HemisphereLight(0xdccdb2, 0x8f7758, 0.25);
     scene.add(this.rimbalzo);
 
     this.nuvole = new Mesh(new PlaneGeometry(46000, 46000), new ShaderMaterial({
@@ -156,8 +157,8 @@ export class Cielo {
     this.envRT = this.pmrem.fromScene(this.envScene, 0.02);
     this.scene.environment = this.envRT.texture;
     // con il sole basso il cielo rischiara meno: le ombre lunghe restano scure; a mezzogiorno la luce è più piatta
-    this.scene.environmentIntensity = lerp(0.5, 1.15, alto) * this.forzaCielo;
-    this.rimbalzo.intensity = lerp(0.12, 0.3, alto);
+    this.scene.environmentIntensity = lerp(0.36, 0.85, alto) * this.forzaCielo;
+    this.rimbalzo.intensity = lerp(0.65, 1.4, alto);
   }
 
   /** Nuvole e loro ombra: solo con la qualità alta. */

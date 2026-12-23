@@ -1,5 +1,6 @@
 import { CanvasTexture, LinearFilter, LinearMipmapLinearFilter, NoColorSpace } from 'three';
 import { VICINO } from './terreno.js';
+import { carattere } from './uso-strade.js';
 
 /* =====================================================================
    IL SUOLO DELLE STRADE
@@ -10,7 +11,9 @@ import { VICINO } from './terreno.js';
    (terreno.js):
    - rosso: la strada (120 = terra battuta, 255 = lastricata);
    - verde: i solchi dei carri, due tracce ai lati dell'asse delle strade
-     di terra larghe almeno 3,5 m.
+     di terra larghe almeno 3,5 m;
+   - blu: quanto è vissuta la via (mondo/uso-strade.js), largo fino ai muri delle
+     case, che lo leggono anche loro (materiali.js).
 
    1216: tutte di terra (decisione del 15 novembre 2026: solo terra, tranne
    le piazze note, che sono modelli a parte). Villani però dice che prima
@@ -50,6 +53,15 @@ export function mascheraStrade(strade, { lastre = () => false, lato = 4096 } = {
       });
       traccia(pts); g.stroke();
     }
+  }
+  // l'uso della via: dove due vie si incontrano vale il più alto
+  g.globalCompositeOperation = 'lighten';
+  for (const s of strade) {
+    if (!s.punti || s.punti.length < 2) continue;
+    const colore = `rgb(0,0,${Math.round(255 * carattere(s).uso)})`;
+    traccia(s.punti);
+    if (s.area) { g.closePath(); g.fillStyle = colore; g.fill(); }
+    g.strokeStyle = colore; g.lineWidth = ((s.area ? 0 : s.larghezza || 4) + 5) * k; g.stroke();
   }
   const t = new CanvasTexture(c);
   t.flipY = false; t.colorSpace = NoColorSpace; t.magFilter = LinearFilter; t.minFilter = LinearMipmapLinearFilter; t.anisotropy = 4;

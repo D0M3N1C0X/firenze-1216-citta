@@ -51,7 +51,8 @@ def mat(nome):
                'pietrame': (0.5, 0.45, 0.38), 'intonaco': (0.8, 0.75, 0.66), 'lastre': (0.5, 0.48, 0.44),
                'pannoVerde': (0.12, 0.3, 0.16), 'pergamena': (0.85, 0.78, 0.6), 'rame': (0.55, 0.3, 0.15), 'verdura': (0.25, 0.42, 0.18),
                'pesce': (0.6, 0.62, 0.62), 'cesta': (0.55, 0.42, 0.24), 'carne': (0.45, 0.15, 0.1), 'pane': (0.65, 0.45, 0.25),
-               'fuoco': (1.0, 0.45, 0.1), 'fosso': (0.15, 0.2, 0.18)}[nome]
+               'fuoco': (1.0, 0.45, 0.1), 'fosso': (0.15, 0.2, 0.18), 'drappo': (0.4, 0.08, 0.06), 'drappoBlu': (0.08, 0.13, 0.35),
+               'cotto': (0.6, 0.33, 0.22), 'ghiaia': (0.6, 0.56, 0.48)}[nome]
         m.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = col + (1,)
         MATERIALI[nome] = m
     return MATERIALI[nome]
@@ -722,6 +723,281 @@ def tenda_muro(nome):
     return P.crea()
 
 
+# ------------------------------------------------ le botteghe del 22 dicembre 2026
+# Postazioni di lavoro (mondo/botteghe.js): stessa convenzione dei banchi, il
+# davanti verso +Y. Tutte «ipotesi»: le ragioni e le fonti in FONTI.md, § 8.
+
+def tettoia(nome, w=3.6, p=2.7):
+    """Il riparo di una bottega davanti alla casa: pali, travi e un tetto di tavole che scende verso la strada."""
+    P = Pezzo(nome)
+    x1, y0, y1 = w / 2 - 0.12, -p / 2 + 0.08, p / 2 - 0.08
+    for x in (-x1, x1):
+        for y, z in ((y0, 2.92), (y1, 2.42)):
+            P.blocco(x - 0.065, x + 0.065, 0, z, y - 0.065, y + 0.065, 'legnoScuro', smusso=0.012)
+        P.solido([(x - 0.05, y0 - 0.1, 2.9), (x + 0.05, y0 - 0.1, 2.9), (x - 0.05, y1 + 0.2, 2.36), (x + 0.05, y1 + 0.2, 2.36),
+                  (x - 0.05, y0 - 0.1, 3.02), (x + 0.05, y0 - 0.1, 3.02), (x - 0.05, y1 + 0.2, 2.48), (x + 0.05, y1 + 0.2, 2.48)], 'legnoScuro')
+        if not LOD:                                                              # le saette
+            for s in (0.0,):
+                P.solido([(x - 0.03, y1, 1.75), (x + 0.03, y1, 1.75), (x - 0.03, y1 - 0.06, 1.75), (x + 0.03, y1 - 0.06, 1.75),
+                          (x - 0.03, y1 - 0.55, 2.55), (x + 0.03, y1 - 0.55, 2.55), (x - 0.03, y1 - 0.62, 2.55), (x + 0.03, y1 - 0.62, 2.55)], 'legnoScuro')
+    n = 3 if LOD else 11
+    for k in range(n):                                                           # le tavole del tetto, una per una
+        a, b = -w / 2 - 0.1 + (w + 0.2) * k / n, -w / 2 - 0.1 + (w + 0.2) * (k + 1) / n - 0.012
+        dz, sp = R.uniform(-0.012, 0.012), R.uniform(0.0, 0.09)
+        P.solido([(x, y, z + h + dz) for x in (a, b) for y, z in ((y0 - 0.18, 3.05), (y1 + 0.3 + sp, 2.47 - sp * 0.2)) for h in (0, 0.03)], 'legno')
+    return P.crea()
+
+
+def trave(P, a, b, s, m='legnoScuro'):
+    """Un regolo a sezione quadrata (lato s) dal punto a al punto b."""
+    a, b = Vector(a), Vector(b)
+    d = (b - a).normalized()
+    u = d.cross(Vector((0, 0, 1)) if abs(d.z) < 0.9 else Vector((1, 0, 0))).normalized() * s / 2
+    v = d.cross(u).normalized() * s / 2
+    P.solido([tuple(q + i * u + j * v) for q in (a, b) for i in (-1, 1) for j in (-1, 1)], m)
+
+
+def telaio(nome):
+    """Il telaio orizzontale a pedali, a un tessitore: ordito teso tra due subbi, licci, cassa con il pettine, pedali.
+    Chi tesse siede verso -Y e guarda +Y."""
+    P = Pezzo(nome)
+    X = 0.72
+    for x in (-X, X):
+        for y, h in ((-0.75, 0.95), (0.95, 0.95), (0.05, 1.95)):
+            P.blocco(x - 0.045, x + 0.045, 0, h, y - 0.045, y + 0.045, 'legnoScuro', smusso=0.008)
+        trave(P, (x, -0.85, 0.88), (x, 1.05, 0.88), 0.08)
+        trave(P, (x, -0.8, 0.25), (x, 1.0, 0.25), 0.07)
+        trave(P, (x, -0.35, 1.9), (x, 0.45, 1.9), 0.08)
+    for y in (-0.15, 0.25): trave(P, (-X - 0.05, y, 1.95), (X + 0.05, y, 1.95), 0.06)
+    # i subbi: davanti quello del panno, dietro quello dell'ordito
+    n = 6 if LOD else 12
+    for y, r, m in ((-0.75, 0.05, 'legno'), (-0.75, 0.078, 'tela'), (0.95, 0.05, 'legno'), (0.95, 0.09, 'tela')):
+        l = X + 0.08 if m == 'legno' else X - 0.1
+        P.solido([(x, y + math.cos(2 * math.pi * k / n) * r, 0.86 + math.sin(2 * math.pi * k / n) * r) for x in (-l, l) for k in range(n)], m)
+    # il panno già tessuto, poi i fili dell'ordito, aperti dal passo dei licci
+    P.solido([(x, y, z) for x in (-0.6, 0.6) for y, z in ((-0.75, 0.93), (-0.75, 0.937), (-0.28, 0.94), (-0.28, 0.947))], 'tela')
+    fili = 8 if LOD else 46
+    for k in range(fili):
+        x = -0.59 + 1.18 * k / (fili - 1); s = 0.035 if k % 2 else -0.035; w = 0.02 if LOD else 0.0035
+        for (ya, za), (yb, zb) in (((-0.28, 0.943), (0.12, 0.943 + s)), ((0.12, 0.943 + s), (0.95, 0.945))):
+            P.solido([(x + i, y, z + j) for y, z in ((ya, za), (yb, zb)) for i in (-w, w) for j in (0, w)], 'tela')
+    # i licci: due telaietti di maglie appesi alle carrucole
+    for y, dz in ((0.09, -0.035), (0.17, 0.035)):
+        for z in (0.78, 1.12): P.blocco(-0.64, 0.64, z + dz - 0.012, z + dz + 0.012, y - 0.012, y + 0.012, 'legno', smusso=0)
+        if not LOD:
+            for k in range(30): 
+                x = -0.6 + 1.2 * k / 29
+                P.blocco(x - 0.002, x + 0.002, 0.79 + dz, 1.11 + dz, y - 0.002, y + 0.002, 'tela', smusso=0)
+            for x in (-0.45, 0.45): P.blocco(x - 0.004, x + 0.004, 1.13 + dz, 1.92, y - 0.004, y + 0.004, 'tela', smusso=0)
+    # la cassa con il pettine, appesa in alto: batte la trama
+    for x in (-0.66, 0.66): trave(P, (x, -0.1, 1.9), (x, -0.16, 0.86), 0.035, 'legno')
+    P.blocco(-0.68, 0.68, 0.84, 0.9, -0.2, -0.13, 'legno', smusso=0.004); P.blocco(-0.68, 0.68, 1.04, 1.09, -0.19, -0.13, 'legno', smusso=0.004)
+    if not LOD:
+        for k in range(48):
+            x = -0.62 + 1.24 * k / 47
+            P.blocco(x - 0.002, x + 0.002, 0.9, 1.04, -0.165, -0.155, 'legno', smusso=0)
+    for x in (-0.13, 0.13): trave(P, (x, -0.55, 0.1 if x < 0 else 0.17), (x, 0.6, 0.06), 0.06, 'legno')      # i pedali
+    panca_legno(P, -0.5, 0.5, -1.15, 0.52)
+    if not LOD:                                                                   # la navetta sul panno, e i rocchetti nella cesta
+        P.solido([(0.1, -0.5, 0.96), (0.4, -0.5, 0.96), (0.16, -0.53, 0.955), (0.34, -0.53, 0.955), (0.16, -0.47, 0.955), (0.34, -0.47, 0.955), (0.25, -0.5, 0.985)], 'legnoScuro')
+    cil(P, 1.05, -0.7, 0.2, 0, 0.28, 'cesta', 12, 0.24)
+    for k in range(3 if LOD else 6): palla(P, 1.05 + math.cos(k * 1.05) * 0.11, -0.7 + math.sin(k * 1.05) * 0.11, 0.3, 0.075, 0.075, 0.07, 'tela')
+    return P.crea()
+
+
+def tintoria(nome):
+    """Due caldaie murate con il fuoco sotto (rosso e azzurro) e un tino di legno per sciacquare."""
+    P = Pezzo(nome)
+    n = 8 if LOD else 16
+    for cx, m in ((-0.95, 'drappo'), (0.55, 'drappoBlu')):
+        for k in range(n):                                                       # il fornello di pietra, a conci
+            a0, a1 = 2 * math.pi * k / n, 2 * math.pi * (k + 1) / n
+            mezzo = (a0 + a1) / 2
+            bocca = abs(mezzo - math.pi / 2) < 0.42
+            for j in range(1 if LOD else 3):
+                z0, z1 = (0, 0.84) if LOD else (0.28 * j, 0.28 * (j + 1) - 0.004)
+                if bocca and j < 1: continue
+                P.solido([(cx + math.cos(a) * r, math.sin(a) * r, z) for a in (a0, a1 - 0.012) for r in (0.42, 0.62 + (0 if LOD else R.uniform(-0.012, 0.012))) for z in (z0, z1)], 'pietrame', 0.008)
+        cil(P, cx, 0, 0.46, 0.84, 0.92, 'rame', n, 0.5)                             # il labbro della caldaia
+        cil(P, cx, 0, 0.44, 0.9, 0.925, m, n)                                      # il bagno di tinta
+        P.blocco(cx - 0.2, cx + 0.2, 0.0, 0.06, 0.2, 0.7, 'scuro', smusso=0)
+        # il guado lavora tiepido: sotto il bagno azzurro solo cenere, il fuoco vivo è sotto la robbia
+        palla(P, cx, 0.42, 0.06, 0.17, 0.14, 0.09 if m == 'drappo' else 0.05, 'fuoco' if m == 'drappo' else 'pietrame')
+        if not LOD and m == 'drappo':
+            for k in range(4): trave(P, (cx - 0.16 + k * 0.1, 0.35, 0.05), (cx - 0.12 + k * 0.08, 0.95, 0.04), 0.05, 'legno')
+    cil(P, 1.75, 0.1, 0.42, 0, 0.55, 'legno', 14, 0.48); cil(P, 1.75, 0.1, 0.45, 0.49, 0.5, 'fosso', 14)
+    for z in (0.12, 0.42): cil(P, 1.75, 0.1, 0.435 + z * 0.11, z, z + 0.03, 'ferro', 14)
+    # i sacchi delle materie da tinta
+    for x, m in ((-1.75, 'tela'), (-1.95, 'tela')):
+        cil(P, x, -0.2 + (x + 1.75) * 2, 0.2, 0, 0.4, m, 10, 0.16)
+    cil(P, -1.75, -0.2, 0.15, 0.39, 0.42, 'drappo', 10)
+    return P.crea()
+
+
+def stenditoio(nome, w=3.4):
+    """Due pali e una stanga alta, per stendere le pezze tinte ad asciugare."""
+    P = Pezzo(nome)
+    for x in (-w / 2, w / 2):
+        P.blocco(x - 0.05, x + 0.05, 0, 2.6, -0.05, 0.05, 'legnoScuro', smusso=0)
+        for s in (-1, 1): trave(P, (x, s * 0.5, 0), (x, 0, 1.0), 0.06)
+    trave(P, (-w / 2 - 0.2, 0, 2.55), (w / 2 + 0.2, 0, 2.55), 0.07)
+    return P.crea()
+
+
+def panno_steso(nome, w=0.95, h=1.75):
+    """Una pezza appesa alla stanga, con le pieghe: il colore lo dà la città. L'origine è a terra, sotto la stanga."""
+    P = Pezzo(nome)
+    b = P._bm('tela')
+    nx, nz = (6, 2) if LOD else (26, 8)
+    for lato in (1, -1):                                                         # le due cadute, davanti e dietro la stanga
+        lung = h if lato > 0 else h * 0.72
+        V = {}
+        for faccia in (0, 1):
+            for i in range(nx + 1):
+                for j in range(nz + 1):
+                    x, t = -w / 2 + w * i / nx, j / nz
+                    piega = math.sin(i / nx * 2 * math.pi * 3.0 + lato) * 0.045 * (0.25 + t) + math.sin(i / nx * 9.1 + 2 * t) * 0.012
+                    V[faccia, i, j] = b.verts.new((x * (1 - 0.05 * t), lato * (0.05 + 0.02 * t) + piega + (0.004 if faccia else 0), 2.6 - lung * t))
+        for faccia in (0, 1):
+            for i in range(nx):
+                for j in range(nz):
+                    q = [V[faccia, i, j], V[faccia, i + 1, j], V[faccia, i + 1, j + 1], V[faccia, i, j + 1]]
+                    b.faces.new(q if faccia else q[::-1])
+    P.blocco(-w / 2, w / 2, 2.58, 2.605, -0.06, 0.06, 'tela', smusso=0)
+    return P.crea()
+
+
+def forno(nome):
+    """Il forno del pane: basamento di pietra, volta di mattoni e terra, la bocca con la brace, la mensola."""
+    P = Pezzo(nome)
+    P.blocco(-0.95, 0.95, 0, 0.85, -1.15, 0.75, 'pietrame', smusso=0.015)
+    P.blocco(-1.0, 1.0, 0.85, 0.93, -1.2, 0.85, 'conci', smusso=0.012)
+    n, m = (4, 8) if LOD else (7, 18)
+    P.solido([(0.88 * math.cos(t) * math.cos(a), -0.2 + 0.9 * math.cos(t) * math.sin(a), 0.93 + 0.82 * math.sin(t))
+              for t in [math.pi / 2 * i / n for i in range(n + 1)] for a in [2 * math.pi * k / m for k in range(m)]], 'intonaco')
+    # la bocca ad arco: una ghiera di conci che sporge dalla volta, il buio e la brace
+    k_ = 5 if LOD else 9
+    for i in range(k_):
+        P.concio(0, 0.98, 0.27, 0.42, math.pi * i / k_ + 0.01, math.pi * (i + 1) / k_ - 0.01, 0.3, 0.74, 'conci')
+    for s in (-1, 1): P.blocco(min(s * 0.27, s * 0.42), max(s * 0.27, s * 0.42), 0.93, 0.98, 0.3, 0.74, 'conci', smusso=0)
+    P.solido([(math.cos(a) * 0.28, y, 0.94 + max(0, math.sin(a)) * 0.31) for a in [math.pi * i / 8 for i in range(9)] for y in (0.55, 0.69)], 'scuro')
+    palla(P, 0.02, 0.69, 0.98, 0.2, 0.05, 0.075, 'fuoco')
+    P.blocco(-0.62, -0.34, 0, 0.5, 0.74, 0.76, 'scuro', smusso=0)                  # la buca della cenere
+    for k in range(3 if LOD else 9):                                             # la legna accanto
+        P.solido([(x, 0.0 + (k % 3) * 0.13 + dy, 0.02 + (k // 3) * 0.12 + dz) for x in (1.12, 1.8) for dy, dz in ((0, 0), (0.1, 0), (0.02, 0.1), (0.09, 0.1))], 'legnoScuro')
+    return P.crea()
+
+
+def osteria(nome):
+    """La tavola dell'oste: brocche, boccali e ciotole, due panche, la botte sul cavalletto e la frasca."""
+    P = Pezzo(nome)
+    h = 0.76
+    tavola_cavalletti(P, 1.9, 0.75, h)
+    for y in (-0.72, 0.72): panca_legno(P, -0.9, 0.9, y)
+    for x, y in ((-0.35, 0.05), (0.5, -0.1)):                                       # le brocche
+        cil(P, x, y, 0.06, h, h + 0.1, 'cotto', 12, 0.085); cil(P, x, y, 0.085, h + 0.1, h + 0.17, 'cotto', 12, 0.045); cil(P, x, y, 0.045, h + 0.17, h + 0.23, 'cotto', 12, 0.055)
+    for x, y in ((-0.65, 0.2), (-0.05, -0.2), (0.2, 0.22), (0.75, 0.18)): cil(P, x, y, 0.032, h, h + 0.09, 'legno', 10, 0.04)
+    for x, y in ((-0.7, -0.15), (0.3, 0.02)):
+        cil(P, x, y, 0.05, h, h + 0.05, 'legno', 12, 0.1); palla(P, x, y, h + 0.05, 0.08, 0.08, 0.03, 'pane')
+    palla(P, 0.02, 0.1, h + 0.05, 0.12, 0.11, 0.06, 'pane')
+    # la botte, coricata su un cavalletto, con la cannella
+    bx, by, bz = -1.6, -0.1, 0.78
+    m = 8 if LOD else 16
+    for x in (-0.28, 0.28): P.blocco(bx - 0.36, bx + 0.36, 0, 0.5, by + x - 0.04, by + x + 0.04, 'legnoScuro', smusso=0)
+    P.solido([(bx + math.cos(2 * math.pi * k / m) * r, by + y, bz + math.sin(2 * math.pi * k / m) * r)
+              for k in range(m) for y, r in ((-0.46, 0.27), (-0.2, 0.335), (0.2, 0.335), (0.46, 0.27))], 'legno')
+    for y, r in ((-0.36, 0.305), (-0.16, 0.342), (0.16, 0.342), (0.36, 0.305)):
+        P.solido([(bx + math.cos(2 * math.pi * k / m) * r, by + y + d, bz + math.sin(2 * math.pi * k / m) * r) for k in range(m) for d in (-0.018, 0.018)], 'legnoScuro')
+    trave(P, (bx, by + 0.45, bz - 0.16), (bx, by + 0.6, bz - 0.18), 0.035, 'legnoScuro')
+    cil(P, bx, by + 0.58, 0.11, 0.3, 0.44, 'legno', 10, 0.13); P.blocco(bx - 0.15, bx + 0.15, 0.24, 0.3, by + 0.45, by + 0.72, 'legnoScuro', smusso=0)
+    # la frasca: un ramo legato in cima a un palo, il segno di chi vende vino
+    P.blocco(1.35, 1.41, 0, 2.7, -0.33, -0.27, 'legnoScuro', smusso=0)
+    trave(P, (1.38, -0.3, 2.6), (1.38, 0.35, 2.75), 0.04)
+    for k in range(4 if LOD else 14):
+        palla(P, 1.38 + R.uniform(-0.13, 0.13), 0.35 + R.uniform(-0.15, 0.12), 2.52 + R.uniform(-0.2, 0.18), 0.1, 0.05, 0.09, 'verdura', 3)
+    return P.crea()
+
+
+def legnaiolo(nome):
+    """La bottega del legnaiolo: la trave sui cavalletti da segare, il banco con l'ascia, le tavole, i trucioli."""
+    P = Pezzo(nome)
+    for x in (-0.75, 0.45):                                                      # i due cavalletti
+        P.blocco(x - 0.05, x + 0.05, 0.62, 0.7, 0.1, 0.8, 'legnoScuro', smusso=0)
+        for sy in (-1, 1):
+            for sx in (-1, 1): trave(P, (x + sx * 0.16, 0.45 + sy * 0.32, 0), (x, 0.45 + sy * 0.26, 0.66), 0.05)
+    P.blocco(-1.25, 0.95, 0.7, 0.83, 0.33, 0.5, 'legno', smusso=0.008)            # la trave
+    P.blocco(-1.1, 0.8, 0.7, 0.74, 0.55, 0.76, 'legno', smusso=0)
+    # il banco contro il muro
+    P.blocco(-0.2, 1.6, 0.72, 0.8, -1.2, -0.7, 'legno', smusso=0.008)
+    for x in (-0.1, 1.5):
+        for y in (-1.12, -0.78): P.blocco(x - 0.045, x + 0.045, 0, 0.72, y - 0.045, y + 0.045, 'legnoScuro', smusso=0)
+    trave(P, (0.15, -1.0, 0.82), (0.72, -0.9, 0.82), 0.035, 'legno')                 # l'ascia sul banco
+    P.solido([(0.1, -1.08, 0.8), (0.2, -1.08, 0.8), (0.06, -0.94, 0.8), (0.22, -0.94, 0.8), (0.12, -1.06, 0.85), (0.18, -1.06, 0.85)], 'ferro')
+    P.blocco(0.95, 1.25, 0.8, 0.87, -1.0, -0.92, 'legnoScuro', smusso=0)
+    for k in range(3 if LOD else 6):                                             # le tavole appoggiate
+        x = -1.55 + k * 0.17
+        P.solido([(x + i, y, z) for i in (0, 0.15) for y, z in ((-1.0 + k * 0.01, 0), (-0.96 + k * 0.01, 0), (-1.28, 2.2 + (k % 3) * 0.1), (-1.24, 2.2 + (k % 3) * 0.1))], 'legno')
+    if not LOD:
+        for k in range(26):                                                      # trucioli e segatura
+            x, y = R.uniform(-0.9, 0.7), R.uniform(-0.1, 1.0); a = R.uniform(0, 3.1)
+            c, s = math.cos(a) * 0.06, math.sin(a) * 0.06
+            P.solido([(x + c, y + s, 0.012), (x - c, y - s, 0.012), (x + c * 0.8 - s * 0.3, y + s * 0.8 + c * 0.3, 0.035), (x - c * 0.7 - s * 0.3, y - s * 0.7 + c * 0.3, 0.02)], 'legno')
+    palla(P, 0.0, 0.45, 0.0, 0.4, 0.3, 0.05, 'intonaco')
+    return P.crea()
+
+
+def cantiere_muro(nome):
+    """Un muro che sale: due facce di conci con il riempimento, il ponteggio infilato nelle buche, la scala, la calce."""
+    P = Pezzo(nome)
+    # il muro, a filari, più alto a sinistra: la testa a gradini lascia vedere il riempimento
+    fil = 3 if LOD else 9
+    hf = 2.6 / fil
+    for j in range(fil):
+        x1 = 1.7 - 2.3 * max(0, j / fil - 0.25)
+        x = -1.7
+        P.blocco(-1.68, x1 - 0.12, j * hf, (j + 1) * hf - 0.01, -0.95, -0.55, 'pietrame', smusso=0)
+        while x < x1 - 0.12:
+            l = min(R.uniform(0.32, 0.62) if not LOD else 3.4, x1 - x)
+            if x1 - x - l < 0.18: l = x1 - x
+            P.blocco(x, x + l - 0.008, j * hf, (j + 1) * hf - 0.008, -0.56 + R.uniform(-0.01, 0.012), -0.4, 'conci', smusso=0.012)
+            P.blocco(x, x + l - 0.008, j * hf, (j + 1) * hf - 0.008, -1.1, -0.94, 'conci', smusso=0.012)
+            x += l
+    # il ponteggio: pali in strada, travicelli nelle buche, due assi
+    for x in (-1.5, 0.3):
+        P.blocco(x - 0.05, x + 0.05, 0, 3.1, 0.3, 0.4, 'legnoScuro', smusso=0)
+        trave(P, (x, 0.45, 1.55), (x, -0.7, 1.55), 0.08)
+    trave(P, (-1.7, 0.42, 1.5), (0.5, 0.42, 1.5), 0.07); trave(P, (-1.7, 0.42, 2.5), (0.5, 0.42, 2.5), 0.06)
+    for y in (-0.32, -0.08, 0.16): P.blocco(-1.75, 0.55, 1.6, 1.635, y, y + 0.22, 'legno', smusso=0)
+    for y in (-0.05, 0.3): trave(P, (0.95, y, 0), (0.42, y - 0.05, 2.3), 0.05)         # la scala
+    for k in range(7):
+        t = (k + 0.7) / 7.6; x = 0.95 - 0.53 * t
+        trave(P, (x, -0.08, 2.3 * t), (x, 0.3, 2.3 * t), 0.035, 'legno')
+    # la calce spenta nella cassetta, il mucchio di sabbia, le pietre da squadrare
+    P.blocco(1.15, 1.95, 0, 0.2, 0.55, 1.15, 'legno', smusso=0); P.blocco(1.19, 1.91, 0.13, 0.205, 0.59, 1.11, 'intonaco', smusso=0)
+    palla(P, 2.2, -0.2, 0.0, 0.55, 0.5, 0.38, 'ghiaia')
+    for x, y, z, l in ((-0.55, 0.95, 0, 0.5), (-1.3, 0.85, 0, 0.42), (-1.25, 0.9, 0.3, 0.36)):
+        P.blocco(x - l / 2, x + l / 2, z, z + 0.3, y - 0.18, y + 0.18, 'conci', smusso=0.02, ruota=0)
+    P.blocco(-0.8, -0.3, 0.3, 0.62, 0.78, 1.12, 'conci', smusso=0.015); P.blocco(-0.82, -0.3, 0.625, 0.88, 0.79, 1.11, 'conci', smusso=0.02)             # il concio in lavorazione, all'altezza delle mani
+    if not LOD:
+        for k in range(20):
+            x, y, r = R.uniform(-1.4, 0.4), R.uniform(0.6, 1.5), R.uniform(0.015, 0.04)
+            palla(P, x, y, r * 0.5, r, r, r * 0.7, 'conci', 3)
+    return P.crea()
+
+
+def filatrice(nome):
+    """Lo sgabello della filatrice, la cesta della lana cardata e quella dei fusi pieni."""
+    P = Pezzo(nome)
+    cil(P, 0, 0, 0.19, 0.4, 0.45, 'legno', 12)
+    for a in (0.5, 2.6, 4.7): trave(P, (math.cos(a) * 0.1, math.sin(a) * 0.1, 0.41), (math.cos(a) * 0.19, math.sin(a) * 0.19, 0), 0.035)
+    for x, z in ((-0.6, 0.3), (0.62, 0.2)): cil(P, x, 0.12, 0.2, 0, z, 'cesta', 12, 0.25)
+    for k in range(3 if LOD else 8): palla(P, -0.6 + math.cos(k * 0.8) * 0.12, 0.12 + math.sin(k * 0.8) * 0.12, 0.33 + 0.03 * (k % 2), 0.12, 0.1, 0.09, 'tela')
+    for k in range(2 if LOD else 5):
+        x, y = 0.52 + k * 0.05, 0.05 + (k % 3) * 0.07
+        trave(P, (x - 0.12, y, 0.2), (x + 0.14, y + 0.02, 0.25), 0.014, 'legnoScuro'); palla(P, x, y + 0.01, 0.23, 0.07, 0.035, 0.035, 'tela')
+    return P.crea()
+
+
 # ================================================================ tutto
 # Ogni telaio dichiara il FORO da aprire nel muro (largo w, alto h dalla
 # soglia, ad arco o no) e le chiusure che ci stanno dentro. Il livello è
@@ -771,6 +1047,10 @@ def costruisci():
     registra(panca('panca'), tipo='arredo', livello='ipotesi', fasi=['1480'])
     # i mestieri (28 ottobre 2026): banchi e botteghe allestite, solo nel 1216 per ora
     for fn in (banco_cambio, pezze, banco_panni, banco_beccaio, banco_pesce, banco_ortolano, banco_pane, fucina, banco_notaio, tenda_muro):
+        registra(fn(fn.__name__), tipo='mestiere', livello='ipotesi', fasi=['1216'])
+    # le botteghe del 22 dicembre 2026 (mondo/botteghe.js); il seme a parte lascia com'erano i pezzi di prima
+    R.seed(1222 + LOD)
+    for fn in (tettoia, telaio, tintoria, stenditoio, panno_steso, forno, osteria, legnaiolo, cantiere_muro, filatrice):
         registra(fn(fn.__name__), tipo='mestiere', livello='ipotesi', fasi=['1216'])
 
 

@@ -142,5 +142,84 @@
   "testa": 0,
   "asse": "",
   "triangoli": 282
+ },
+ "coltello": {
+  "mano": "destra",
+  "movimenti": [
+   "fermo",
+   "guarda"
+  ],
+  "come": "impugnato",
+  "presa": "impugnato",
+  "testa": 0,
+  "asse": "x",
+  "triangoli": 36
+ },
+ "mannaia": {
+  "mano": "destra",
+  "movimenti": [
+   "trita"
+  ],
+  "come": "impugnata",
+  "presa": "impugnato",
+  "testa": 0,
+  "asse": "x",
+  "triangoli": 24
+ },
+ "pertica": {
+  "mano": "due mani",
+  "movimenti": [
+   "spazza"
+  ],
+  "come": "impugnata, dentro la caldaia",
+  "presa": "due mani",
+  "testa": -1,
+  "asse": "",
+  "triangoli": 24
+ },
+ "pala": {
+  "mano": "due mani",
+  "movimenti": [
+   "spazza",
+   "fermo"
+  ],
+  "come": "impugnata, verso la bocca del forno",
+  "presa": "due mani",
+  "testa": 1,
+  "asse": "",
+  "triangoli": 24
+ },
+ "rocca": {
+  "mano": "sinistra",
+  "movimenti": [
+   "fila"
+  ],
+  "come": "dritta nella mano, contro la spalla",
+  "presa": "appeso",
+  "testa": 0,
+  "asse": "",
+  "triangoli": 92
+ },
+ "fuso": {
+  "mano": "destra",
+  "movimenti": [
+   "fila"
+  ],
+  "come": "appeso al filo",
+  "presa": "appeso",
+  "testa": 0,
+  "asse": "",
+  "triangoli": 72
+ },
+ "boccale": {
+  "mano": "destra",
+  "movimenti": [
+   "beve"
+  ],
+  "come": "nella mano",
+  "presa": "appeso",
+  "testa": 0,
+  "asse": "",
+  "triangoli": 18
  }
 }

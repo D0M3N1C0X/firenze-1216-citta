@@ -9,7 +9,8 @@
 # pubblica com'è, un solo commit con il contenuto di citta/ di adesso,
 # firmato con l'indirizzo anonimo di GitHub. Se nel repository pubblico c'è
 # qualcosa che in citta/ manca, lo script si ferma e lo elenca: va prima
-# riportato qui, o andrebbe perso.
+# riportato qui, o andrebbe perso (vedi controlla-pubblico.sh, che gira da
+# solo anche ogni settimana su GitHub Actions).
 set -e
 cd "$(git rev-parse --show-toplevel)"
 PUBBLICO=https://github.com/D0M3N1C0X/firenze-1216-citta.git
@@ -24,25 +25,8 @@ BASE=$(git rev-parse FETCH_HEAD)
 ALBERO=$(git rev-parse HEAD:citta)
 if [ "$(git rev-parse "$BASE^{tree}")" = "$ALBERO" ]; then echo "niente di nuovo da pubblicare"; exit 0; fi
 
-# niente si perde: ogni file che nel pubblico è diverso da citta/ deve avere
-# la sua versione pubblica già passata dalla storia privata (cioè qui è più
-# nuovo); un file che esiste solo nel pubblico, o una versione mai vista,
-# ferma tutto
-PERSI=""
-for f in $(git diff --name-only "$ALBERO" "$BASE^{tree}"); do
-  PUB=$(git rev-parse -q --verify "$BASE:$f" 2>/dev/null || echo assente)
-  [ "$PUB" = assente ] && continue                     # nuovo qui: si aggiunge
-  VISTO=""
-  for c in $(git log --format=%H -- "citta/$f"); do
-    [ "$(git rev-parse -q --verify "$c:citta/$f" 2>/dev/null)" = "$PUB" ] && { VISTO=1; break; }
-  done
-  [ -z "$VISTO" ] && PERSI="$PERSI $f"
-done
-if [ -n "$PERSI" ]; then
-  echo "Il repository pubblico ha versioni che in citta/ non ci sono:$PERSI" >&2
-  echo "Riportale in citta/ (git show FETCH_HEAD:<file> > citta/<file>), fai il commit e rilancia." >&2
-  exit 1
-fi
+# niente si perde: se nel pubblico c'è una versione che qui non è mai passata, ci si ferma
+sh citta/scripts/controlla-pubblico.sh "$BASE"
 
 # il messaggio: i titoli dei commit privati dall'ultima pubblicazione
 DATA=$(git log -1 --format=%cI "$BASE")

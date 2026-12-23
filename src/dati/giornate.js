@@ -55,6 +55,7 @@ export const GIORNATE = {
     campane: 'ore',             // solo i rintocchi delle ore canoniche
     gente: 280,                 // 190 fino al 13 ottobre 2026, quando la città è arrivata alle mura
     ora: 7.6,
+    oraMax: 17.6,               // la giornata intera, fino a dopo il tramonto (alle 17.12): poi ricomincia dall'alba
     // dove la gente si ferma a parlare; al mercato e alle botteghe di Calimala ci sono i banchi (mondo/mestieri.js)
     gruppi: [[70, -195, 3], [35, -70, 2], [-60, 110, 2], [15, -38, 2], [272, -340, 2]]
   },

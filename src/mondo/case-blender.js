@@ -1,8 +1,10 @@
 import { Color, InstancedMesh, Matrix4 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { matriceLotto } from './cantiere.js';
-import { MAT, MAT_CERTEZZA, invecchia } from './materiali.js';
+import { MAT, MAT_CERTEZZA, PIEDE, invecchia } from './materiali.js';
 import { quota } from './terreno.js';
+import { materialeInterno } from './interni-botteghe.js';
+import { bottegaAperta } from './vita-quotidiana.js';
 import { rng } from './rumore.js';
 import { NEL_1300 } from './epoca.js';
 import { EDIFICIO, MONUMENTO } from './griglia.js';
@@ -107,9 +109,11 @@ export class CaseBlender {
       let { nome, W, tinta } = tipoDi(L);
       if (!MODELLI[nome]) continue;
       const D = MODELLI[nome].info.D;
+      // le case di una via hanno toni vicini (mondo/uso-strade.js)
+      const tono = opz.via?.(L.px + L.nz * L.W / 2 - L.nx * 1.5, L.pz - L.nx * L.W / 2 - L.nz * 1.5)?.car.tono;
       const cx = L.px + L.nz * L.W / 2 + L.nx * L.D / 2, cz = L.pz - L.nx * L.W / 2 + L.nz * L.D / 2;
       const m = matriceLotto(L.px, quota(cx, cz), L.pz, L.nx, L.nz).multiply(new Matrix4().makeScale(L.W / W, 1, L.D / D));
-      const c = { nome, m, x: cx, z: cz, tinta: new Color(...tinta), i: (perTipo[nome] ||= []).length, vicina: false, liberi: latiLiberi(opz.griglia, L) };
+      const c = { nome, m, x: cx, z: cz, tinta: new Color(...tinta.map((v, k) => v * (tono?.[k] ?? 1))), i: (perTipo[nome] ||= []).length, vicina: false, liberi: latiLiberi(opz.griglia, L) };
       perTipo[nome].push(c); this.case.push(c);
     }
     // per ogni tipo e parte, un InstancedMesh per materiale
@@ -119,7 +123,9 @@ export class CaseBlender {
       const parti = {};
       for (const [parte, geos] of Object.entries(MODELLI[nome].parti)) {
         const lontano = DA_LONTANO.includes(parte);
-        parti[parte] = geos.map(({ mat, geo }) => {
+        parti[parte] = geos.map(({ mat: nomeMat, geo }) => {
+          // da vicino, il buio dietro l'arco è l'interno della bottega (mondo/interni-botteghe.js)
+          const mat = parte === 'vicino' && nomeMat === 'scuro' ? `interno:${MODELLI[nome].info.W ?? nome.split('-')[1] / 10}` : nomeMat;
           const im = new InstancedMesh(geo, this.materiale(mat), lista.length);
           im.userData.mat = mat; im.userData.lontano = lontano; im.castShadow = !LATO[parte]; im.receiveShadow = true;
           im.count = lontano ? lista.length : 0;
@@ -140,17 +146,21 @@ export class CaseBlender {
 
   /** Il materiale della città con quel nome, senza i colori nei vertici (il colore è per istanza). */
   materiale(nome) {
+    if (!this.materiali[nome] && nome.startsWith('interno:')) this.materiali[nome] = materialeInterno(+nome.slice(8));
     if (!this.materiali[nome]) {
       const base = MAT[nome] || MAT.conci;
       const m = base.clone(); m.vertexColors = false; m.needsUpdate = true;
       // la copia di un materiale non porta con sé l'invecchiamento (macchie, colature, coppi di toni diversi): lo si rimette
       if (base.userData.invecchia !== undefined) invecchia(m, base.userData.invecchia, base.userData.seconda);
+      if (base.userData.piede) PIEDE.applica(m);
       this.materiali[nome] = m;
     }
     return this.materiali[nome];
   }
 
   giornata(festa) { if (festa !== this.festa) { this.festa = festa; this.ultimo = null; } }
+  /** Nei giorni di lavoro ogni bottega apre e chiude a un'ora sua (mondo/vita-quotidiana.js); si guarda ogni tre minuti della città. */
+  orario(ora) { const o = Math.round(ora * 20) / 20; if (o !== this.ora) { this.ora = o; if (!this.festa) this.ultimo = null; } }
 
   /** «Che cosa è certo»: le case comuni sono un'ipotesi, tutte dello stesso grigio. */
   certezza(on) {
@@ -171,13 +181,14 @@ export class CaseBlender {
     const ora = performance.now();
     if (this.ultimo && (ora - this.t < 500 || Math.hypot(cam.x - this.ultimo[0], cam.z - this.ultimo[1]) < 5)) return;
     this.t = ora; this.ultimo = [cam.x, cam.z];
-    const bottega = this.festa ? 'chiusa' : 'aperta';
-    const tutto = this.bottega !== bottega; this.bottega = bottega;
+    const tutto = this.bottega !== this.festa; this.bottega = this.festa;
     for (const { parti, lista } of Object.values(this.tipi)) {
       // solo le case che passano da vicine a lontane o viceversa; un tipo dove non cambia niente non si tocca
       let cambiato = tutto;
       for (const c of lista) {
         const vicina = Math.hypot(c.x - cam.x, c.z - cam.z) < VICINO_CASE;
+        const aperta = !this.festa && (this.ora === undefined || bottegaAperta(c.i * 0.618 % 1, this.ora));
+        if (aperta !== c.aperta) { c.aperta = aperta; if (vicina) cambiato = true; }
         if (vicina === c.vicina) continue;
         c.vicina = vicina; cambiato = true;
         for (const p of DA_LONTANO) if (ha(c, p)) for (const im of parti[p]) im.setMatrixAt(c.i, vicina ? this.zero : c.m);
@@ -186,7 +197,7 @@ export class CaseBlender {
       for (const p of DA_VICINO) for (const im of parti[p]) im.count = 0;
       for (const c of lista) {
         if (!c.vicina) continue;
-        for (const p of DA_VICINO) if (ha(c, p) && (p === bottega || (p !== 'chiusa' && p !== 'aperta'))) for (const im of parti[p]) {
+        for (const p of DA_VICINO) if (ha(c, p) && (p === (c.aperta ? 'aperta' : 'chiusa') || (p !== 'chiusa' && p !== 'aperta'))) for (const im of parti[p]) {
           im.setMatrixAt(im.count, c.m);
           im.setColorAt(im.count, this.certo ? BIANCO : c.tinta);
           im.count++;

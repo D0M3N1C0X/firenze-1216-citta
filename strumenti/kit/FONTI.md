@@ -95,3 +95,85 @@ Le botteghe e i banchi dei giorni di lavoro: li posa `src/mondo/mestieri.js`, so
 58. **Il Mercato Vecchio nel Duecento.** Come erano disposti i banchi di beccai, pescivendoli, ortolani e fornai? C'erano tettoie stabili?
 59. **I fabbri dentro le mura.** Dove lavoravano, e c'erano regole contro il fuoco?
 
+## 8. Le botteghe al lavoro e gli artigiani che parlano (22 dicembre 2026)
+
+Sei postazioni in più e undici artigiani con cui si parla, uno per mestiere, solo il 10 febbraio. I pezzi stanno in `kit.py`, le posizioni in `src/mondo/botteghe.js`, i dialoghi con la fonte di ogni risposta in `src/dati/artigiani.js`. Le persone sono inventate e non hanno un nome.
+
+| Pezzo | Che cosa mostra | Livello | Motivo o fonte |
+|---|---|---|---|
+| Telaio | orizzontale, a pedali, con due licci e la cassa; un solo tessitore | ipotesi | il telaio a pedali arriva in Occidente nell'XI secolo, quello largo a due tessitori nel XIII (Munro 2012, p. 54) |
+| Filatrice | sgabello, ceste, rocca e fuso; niente filatoio | ipotesi | il filatoio a ruota si diffonde dal XIII secolo circa (Munro 2012, p. 53) |
+| Tintoria e stenditoio | due caldaie murate (robbia e guado), tino per sciacquare, tre pezze ad asciugare | ipotesi | guado in pani e robbia in Harsch (tesi), pp. 6-8, che per Firenze prima del 1300 scrive: «non si sa quasi nulla» (p. 7) |
+| Forno | basamento, volta, bocca con la brace, legna | ipotesi | nessuna fonte fiorentina letta **[da verificare]** |
+| Osteria | tavola con due panche, brocche, botte, la frasca sul palo | ipotesi | la frasca è un'usanza medievale diffusa **[da verificare per Firenze]** |
+| Legnaiolo | trave sui cavalletti, banco con l'ascia, tavole | ipotesi | attrezzi comuni **[da verificare]** |
+| Muratori | muro a sacco in costruzione, ponteggio con le travi nelle buche, calce, concio | ipotesi | muri a sacco e buche pontaie si vedono nelle torri superstiti; pietraforte cavata anche a Boboli e Costa San Giorgio (Bastogi e Fratini 2004, pp. 28-29) |
+
+**Dove sono, e perché.** Il telaio in Calimala, vicino ai panni; la tintoria in piazza del Pesce, vicino all'Arno per l'acqua; il forno accanto al mercato; l'osteria sulla strada del ponte; il legnaiolo e i muratori verso via dell'Arte della Lana, dove la strada si allarga. Sono tutte scelte nostre, fatte anche perché le botteghe si vedano.
+
+**Dal Trecento non si prende.** Gli statuti delle Arti, i nomi dei tintori specializzati, i divieti a tessitori e tintori sono più tardi: i dialoghi non li usano, oppure lo dicono.
+
+**Gesti e attrezzi.** I movimenti di chi sta in piedi sono registrazioni di attori di oggi (CMU); quelli di chi tesse, fila, conta e beve sono calcolati in `src/mondo/abitanti.js`. Livello: ipotesi.
+
+**Lacune** (seguono la 82):
+
+83. **I tintori prima del 1300.** Dove stavano le tintorie nel primo Duecento? C'erano già lungo l'Arno, e con quali materie?
+84. **Tessere e filare nel 1216.** Botteghe o case? Quanto era diffuso il telaio a pedali a Firenze?
+85. **Forni e osterie.** Quante erano, dove, e con quali segni?
+86. **I primi consoli dei cambiatori.** Il «consul cambiatorum» del 1203 va controllato su Faini 2010, appendice B, p. 30.
+
+## 9. Gli interni delle botteghe (23 dicembre 2026)
+
+Dietro l'arco delle botteghe aperte si vede una stanza: pareti intonacate, solaio di travi, terra battuta, un tavolo, scaffali con la merce. La disegna `src/mondo/interni-botteghe.js` senza aggiungere oggetti alla scena.
+
+| Che cosa | Livello | Motivo o fonte |
+|---|---|---|
+| Stanza profonda 3,4 m, travi, intonaco, terra battuta | ipotesi | nessuna fonte letta sull'interno di una bottega fiorentina del 1216 **[da verificare]** |
+| Scaffali a parete e tavolo | ipotesi | scelta nostra, perché la merce si veda dalla strada **[da verificare]** |
+| Merce del mestiere: panni da tessitori, tintore e mercante; pane dal fornaio; orci dall'oste; legno e ferri da legnaiolo, muratori e fabbro | ipotesi | segue l'artigiano che lavora davanti |
+| Merce delle altre botteghe | ipotesi | sorteggiata casa per casa |
+
+**Lacuna** (segue la 86):
+
+87. **L'interno di una bottega nel primo Duecento.** Quanto era profondo, come era arredato, la merce stava su scaffali, in casse o appesa?
+
+## 10. Le strade vissute (23 dicembre 2026)
+
+Ogni via ha un carattere, sempre lo stesso: bottegaia, abitata, vicolo, borgo o piazza. Viene dalla larghezza, dalla posizione e, a parità, da un sorteggio sul nome (`src/mondo/uso-strade.js`). Da qui dipendono il fango, i muri consumati, il tono delle case e che cosa c'è per strada (`src/mondo/strade-vive.js`). Nessuna di queste differenze viene da una fonte.
+
+| Che cosa | Livello | Motivo o fonte |
+|---|---|---|
+| Fango, pozzanghere, paglia; asciutto d'estate | ipotesi | che nel 1216 le vie fossero quasi tutte di terra: Villani VII, 26 (`src/mondo/strade-suolo.js`); quanto fango, via per via, è una scelta nostra |
+| Muri sporchi in basso, verdi d'umido, con le colature | ipotesi | scelta d'aspetto |
+| Botti, casse, sacchi, carretti nelle vie di botteghe; panche e ceste nelle altre; legna e paglia nei borghi | ipotesi | scelta nostra **[da verificare]** |
+| Panni stesi, su una corda nei vicoli o su una pertica sotto le finestre | ipotesi | scelta nostra **[da verificare]** |
+| Galline, cani, piccioni e maiali liberi per strada | ipotesi | scelta nostra **[da verificare per Firenze]** |
+| Maiale scuro con la fascia chiara | ipotesi | somiglia alla razza che si dice dipinta nel Buon Governo di Siena, del Trecento **[da verificare]**: per il 1216 non prova niente |
+
+**Lacune** (seguono la 87):
+
+88. **I maiali in città.** Giravano liberi nella Firenze del primo Duecento? C'erano divieti prima degli statuti del Trecento?
+89. **I panni ad asciugare.** Dove si stendevano: sulla via, nelle corti, sulle altane, lungo l'Arno?
+90. **Carri e carretti.** Quali veicoli entravano in città, e in quali vie?
+91. **Lo sgombero delle strade.** Chi toglieva fango, letame e legna dalla via, e con quali regole?
+
+## 11. La giornata degli abitanti (22 dicembre 2026)
+
+Il 10 febbraio l'ora scorre da sola e la gente segue una giornata (`src/mondo/vita-quotidiana.js`): esce di casa, apre bottega, compra, porta merci, si incontra, torna a casa. **È tutto un'ipotesi nostra**: non abbiamo letto nessuna fonte sugli orari o sui tragitti dei fiorentini del 1216.
+
+| Che cosa | Livello | Motivo o fonte |
+|---|---|---|
+| Si lavora con la luce: si esce dalle 6.36 alle 7.12 (il sole sorge alle 6.48), si smette dalle 16.09 alle 16.54 (tramonta alle 17.12) | ipotesi | l'alba e il tramonto sono calcolati (`src/mondo/sole.js`); gli orari di lavoro no **[da verificare]** |
+| Si abita vicino al lavoro, entro 75 m di strada | ipotesi | scelta nostra, perché il tragitto si veda **[da verificare]** |
+| Un boccone sul posto intorno a mezzogiorno | ipotesi | nessuna fonte letta **[da verificare]** |
+| Chi compra va da un banco all'altro; chi porta sacchi e ceste fa la spola fra le case e i banchi; i muli si fermano a scaricare | ipotesi | quanti siano e dove vadano è scelto a caso |
+| Ci si saluta con la mano o con un inchino e si parla per qualche secondo | ipotesi | i gesti sono di attori di oggi (CMU) |
+| Di notte in strada quasi nessuno | ipotesi | scelta nostra **[da verificare]** |
+
+Le passeggiate durano quanto nella realtà, ma l'orologio corre trenta volte più svelto: un tragitto di un minuto occupa mezz'ora della giornata.
+
+**Lacune** (seguono le 88–92, riservate alle strade e alle case):
+
+93. **L'orario di lavoro nel primo Duecento.** Una campana apriva e chiudeva la giornata delle botteghe? Quando si mangiava?
+94. **Casa e bottega.** Chi lavorava al mercato e nelle botteghe abitava sopra, accanto, o in un altro quartiere?
+95. **Chi portava le merci in città.** Portatori a pagamento, garzoni, contadini con i loro animali? Con quali carichi?

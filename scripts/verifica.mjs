@@ -30,12 +30,16 @@ import { soloIndice } from '../src/mondo/modelli.js';
 import { costruisciCampi } from '../src/mondo/campi.js';
 import { Griglia as G2 } from '../src/mondo/griglia.js';
 import { lottizzaCampi, segnaRecinti, stagioneDi, TIPI_CAMPO } from '../src/mondo/campagna.js';
+import { segnaStradeVive, stradeVive } from '../src/mondo/strade-vive.js';
 import { segnaArredo, vitaDiStrada } from '../src/mondo/vita.js';
 import { readFileSync } from 'node:fs';
 import { lottizza } from '../src/mondo/edifici.js';
 import { costruisciMura, costruisciPalizzata } from '../src/mondo/mura.js';
 import { costruisciBorghi } from '../src/mondo/fondale.js';
 import { costruisciMestieri, grigliaDeiMestieri } from '../src/mondo/mestieri.js';
+import { ARTIGIANI, GRUPPI_ARTIGIANI } from '../src/dati/artigiani.js';
+import { APERTURA, CHIUSURA, DURATE, GIORNATA_PERCORSO, TAPPE_BOTTEGHE, tappeDi } from '../src/dati/percorso-botteghe.js';
+import { schedaBotteghe } from '../src/ui/scheda-botteghe.js';
 import { EDIFICIO, FIUME as C_FIUME2, MONUMENTO } from '../src/mondo/griglia.js';
 
 // i monumenti modellati in Blender cambiano la pianta (Santa Reparata si
@@ -66,6 +70,9 @@ const primaDeiCampi = griglia.c.slice();
 const campagna = lottizzaCampi({ strade: strade.filter(s => s.fuori), griglia });
 const cambiata = griglia.c.some((v, k) => v !== primaDeiCampi[k]);
 const recinti = segnaRecinti(griglia, campagna);
+// le strade vissute (mondo/strade-vive.js), come in un giorno di lavoro
+const vive = stradeVive({ lotti, borghi, strade, griglia });
+console.log(`strade vissute: ${vive.oggetti.length} oggetti (${segnaStradeVive(griglia, vive, false)} a terra), ${vive.animali.length} animali`);
 // e l'arredo della vita di strada (?vita, mondo/vita.js): anche con quello ogni luogo deve restare raggiungibile
 const vitaDati = vitaDiStrada({ lotti, borghi, strade, griglia, campi: campagna.campi, luoghi: LUOGHI.filter(l => (l.mondo || 'citta') === 'citta') });
 const arredoSegnato = segnaArredo(griglia, vitaDati);
@@ -192,6 +199,61 @@ TAPPE.forEach((t, k) => {
   if (fuoriPosto) errori.push(`campagna: ${fuoriPosto} punti dei campi stanno su una strada, su una casa o dentro la cerchia`);
   for (const g of Object.values(GIORNATE)) if (!['inverno', 'primavera', 'maggio', 'estate'].includes(stagioneDi(g.doy))) errori.push(`campagna: la giornata «${g.id}» non ha una stagione`);
   console.log(`campagna: ${recinti} pezzi di siepe e di graticcio fermano chi cammina · ${campagna.campi.length} campi lungo le strade fuori porta (${TIPI_CAMPO.filter(Boolean).map(t => campagna.campi.filter(c => c.tipo === t).length + ' ' + t).join(', ')})`);
+}
+
+// gli artigiani (dati/artigiani.js): ognuno ha un posto in città che si raggiunge a piedi, e ogni risposta è in due
+// lingue, con il suo livello e la sua fonte
+{
+  const testo = c => Array.isArray(c) && c.length === 2 && c.every(v => typeof v === 'string' && v.trim());
+  for (const [id, a] of Object.entries(ARTIGIANI)) {
+    const m = mestieri.artigiani.filter(x => x.id === id);
+    if (m.length !== 1) { errori.push(`artigiani: «${id}» è in città ${m.length} volte invece di una`); continue; }
+    const d = vicinoRaggiunto(...m[0].davanti, 3);
+    if (d === null) errori.push(`artigiani: davanti a «${id}» non ci si arriva a piedi`);
+    if (!GRUPPI_ARTIGIANI[a.gruppo]) errori.push(`artigiani: «${id}» ha un gruppo sconosciuto`);
+    if (!testo(a.nome) || !testo(a.saluto)) errori.push(`artigiani: a «${id}» manca il nome o il saluto in una lingua`);
+    if (a.domande.length < 3) errori.push(`artigiani: «${id}» ha meno di tre domande`);
+    a.domande.forEach((q, k) => {
+      if (!testo(q.d) || !testo(q.r)) errori.push(`artigiani: «${id}», domanda ${k + 1}: manca una lingua`);
+      if (!['documentato', 'dedotto', 'ipotesi'].includes(q.livello)) errori.push(`artigiani: «${id}», domanda ${k + 1}: livello «${q.livello}»`);
+      if (!q.fonte?.trim() || q.fonte.includes('undefined')) errori.push(`artigiani: «${id}», domanda ${k + 1}: senza fonte`);
+    });
+  }
+  for (const m of mestieri.artigiani) if (!ARTIGIANI[m.id]) errori.push(`artigiani: «${m.id}» lavora in città ma non ha niente da dire`);
+  console.log(`artigiani: ${mestieri.artigiani.length} al lavoro, ${Object.values(ARTIGIANI).reduce((n, a) => n + a.domande.length, 0)} risposte con livello e fonte`);
+}
+
+// il percorso tra le botteghe (dati/percorso-botteghe.js): ogni domanda poggia su una risposta di un artigiano della
+// tappa, i minuti tornano, da una tappa all'altra si può andare a piedi, e le tracce non finiscono sulla scheda degli studenti
+{
+  const testo = c => Array.isArray(c) && c.length === 2 && c.every(v => typeof v === 'string' && v.trim());
+  const dove = id => mestieri.artigiani.find(x => x.id === id)?.davanti;
+  if (GIORNATE[GIORNATA_PERCORSO.id]?.festa !== false) errori.push('percorso: la giornata non è di lavoro');
+  if (!aPiedi(APERTURA.vista.x, APERTURA.vista.z)) errori.push('percorso: l\'apertura non si raggiunge a piedi');
+  for (const c of [APERTURA.titolo, APERTURA.testo, APERTURA.compito, CHIUSURA.titolo, CHIUSURA.testo, CHIUSURA.compito, CHIUSURA.domanda]) if (!testo(c)) errori.push('percorso: apertura o chiusura senza una lingua');
+  for (const tp of TAPPE_BOTTEGHE) {
+    if (!testo(tp.titolo) || !testo(tp.guarda) || !tp.chi.length || tp.domande.length !== 2) errori.push(`percorso, ${tp.id}: tappa incompleta`);
+    for (const c of tp.chi) if (!ARTIGIANI[c] || !dove(c)) errori.push(`percorso, ${tp.id}: l'artigiano «${c}» non è in città`);
+    for (const d of tp.domande) {
+      if (!testo(d.q) || !testo(d.r)) errori.push(`percorso, ${tp.id}: una domanda o una traccia senza una lingua`);
+      if (!tp.chi.includes(d.da[0]) || !ARTIGIANI[d.da[0]]?.domande[d.da[1]]) errori.push(`percorso, ${tp.id}: la domanda rimanda a ${d.da}, che non c'è`);
+    }
+  }
+  if (!errori.length) for (const [k, D] of Object.entries(DURATE)) {
+    const tappe = tappeDi(k), minuti = D.apertura + D.tappa * tappe.length + D.chiusura;
+    if (minuti !== D.minuti) errori.push(`percorso ${k}: ${minuti} minuti invece di ${D.minuti}`);
+    for (let i = 1; i < tappe.length; i++) if (!percorso(griglia, dove(tappe[i - 1].chi[0]), dove(tappe[i].chi[0]))) errori.push(`percorso ${k}: nessuna strada fino a «${tappe[i].id}»`);
+    for (const lg of [0, 1]) {
+      const studenti = schedaBotteghe({ durata: k, docente: false, lg }), docente = schedaBotteghe({ durata: k, docente: true, lg });
+      if ((studenti + docente).includes('undefined')) errori.push(`percorso ${k}: una scheda ha un campo vuoto`);
+      for (const d of tappe.flatMap(x => x.domande)) {
+        const r = d.r[lg].split(/[&<>"]/)[0];
+        if (studenti.includes(r)) errori.push(`percorso ${k}: la traccia «${r.slice(0, 40)}…» è sulla scheda degli studenti`);
+        if (!docente.includes(r)) errori.push(`percorso ${k}: la traccia «${r.slice(0, 40)}…» manca dalla scheda del docente`);
+      }
+    }
+    console.log(`percorso tra le botteghe, ${k}: ${tappe.length} tappe, ${tappe.flatMap(x => x.domande).length} domande con livello e fonte, ${minuti} minuti`);
+  }
 }
 
 if (errori.length) {

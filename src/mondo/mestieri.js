@@ -4,6 +4,8 @@ import { scatola } from './cantiere.js';
 import { MONUMENTO } from './griglia.js';
 import { rng } from './rumore.js';
 import { haKit } from './kit.js';
+import { NEL_1300 } from './epoca.js';
+import { botteghe } from './botteghe.js';
 
 /* =====================================================================
    I MESTIERI (28 ottobre 2026)
@@ -24,6 +26,9 @@ import { haKit } from './kit.js';
      si ferma chi entra a cavallo: ipotesi.
    - Il notaio al suo scrittoio, davanti alla casa del notaio del gioco e
      in un angolo del mercato: ipotesi.
+   - Le botteghe del 22 dicembre 2026 (telaio, tintoria, forno, osteria,
+     legnaiolo, muratori) sono in mondo/botteghe.js. Undici artigiani, uno
+     per mestiere, parlano con chi si avvicina (dati/artigiani.js).
    Fonti, livelli e lacune in strumenti/kit/FONTI.md, § 7.
 
    I pezzi vengono dal kit (strumenti/kit/kit.py): il davanti (+Y in
@@ -39,7 +44,7 @@ const VENDE = ['popolano', 'popolana', 'artigiano'];
 const COMPRA = ['popolana', 'fantesca', 'popolano', 'ragazzo', 'mercantessa', 'fanciulla'];
 
 // lo stato: quello che si mette nei giorni di lavoro, e le celle che occupa
-const S = { fermi: [], seduti: [], cavalli: [], rettangoli: [], suoni: [], panni: [], vecchie: null, feriale: false };
+const S = { fermi: [], seduti: [], clienti: [], cavalli: [], rettangoli: [], suoni: [], panni: [], vecchie: null, feriale: false };
 
 /** Un sistema locale: centro (x, z), davanti verso (dx, dz). bx lungo il banco, by verso il davanti. */
 function posto(x, z, dx, dz) {
@@ -63,9 +68,21 @@ function blocca(P, bx0, bx1, by0, by1) {
   S.rettangoli.push({ cx, cz, ux: P.lx, uz: P.lz, a: (bx1 - bx0) / 2, b: (by1 - by0) / 2 });
 }
 
-function figura(P, bx, by, verso, ruoli, clip) {
-  const [x, z] = P.p(bx, by);
-  S.fermi.push({ x, z, dir: P.dir(verso), ruoli, clip });
+/** Chi sta in piedi; verso: +1 guarda la strada, -1 il banco. Con extra: artigiano (dati/artigiani.js), attrezzi. */
+function figura(P, bx, by, verso, ruoli, clip, extra) {
+  const [x, z] = P.p(bx, by), f = { x, z, dir: P.dir(verso), ruoli, clip, davanti: P.p(bx, by + 3), ...extra };
+  f.mestiere = !f.cliente;       // chi lavora ha una casa e un orario; chi compra va e viene (mondo/vita-quotidiana.js)
+  S.fermi.push(f);
+  return f;
+}
+/** Chi sta al banco per comprare e non per lavorare. */
+const CLIENTE = { cliente: true };
+/** I posti davanti a un banco dove si ferma chi compra o consegna. */
+function siCompra(P, by, ...bxs) { for (const bx of bxs) { const [x, z] = P.p(bx, by); S.clienti.push({ x, z, dir: P.dir(-1) }); } }
+/** Il primo che fa un mestiere è quello con cui si parla: uno solo per mestiere. */
+function artigiano(id, f) {
+  if (![...S.fermi, ...S.seduti].some(g => g.artigiano === id)) f.artigiano = id;
+  return f;
 }
 
 /* ------------------------------------------------- il Mercato Vecchio */
@@ -86,11 +103,27 @@ function mercato(cant, R) {
     tenda(cant, P, y, R);
     blocca(P, -1.05, 1.05, -0.5, 0.5);
     if (nome === 'banco_beccaio') blocca(P, 0.9, 1.5, -0.35, 0.3);
-    if (R.vero(0.75)) figura(P, R.tra(-0.4, 0.4), -0.85, +1, VENDE, R.vero(0.5) ? 'parla' : 'fermo');
-    if (R.vero(0.45)) figura(P, R.tra(-0.5, 0.5), 1.05, -1, COMPRA, R.scegli(['parla', 'guarda', 'attesa']));
+    if (R.vero(0.75)) {
+      const f = figura(P, R.tra(-0.4, 0.4), -0.85, +1, VENDE, R.vero(0.5) ? 'parla' : 'fermo');
+      if (nome === 'banco_beccaio') artigiano('beccaio', Object.assign(f, { ruoli: ['artigiano', 'popolano'], clip: 'trita', attrezzi: ['mannaia'] }));
+    }
+    if (R.vero(0.45)) figura(P, R.tra(-0.5, 0.5), 1.05, -1, COMPRA, R.scegli(['parla', 'guarda', 'attesa']), CLIENTE);
+    siCompra(P, 1.05, -0.45, 0.45);
   }
   S.suoni.push({ tipo: 'mercato', x: 60, z: -366, r: 45 });
 }
+
+/**
+ * Dove si cammina nel mercato, per gli abitanti: la piazza non ha strade disegnate, e senza queste la gente
+ * le girava intorno. Il decumano, Calimala e i corridoi fra le file dei banchi (mercato(), qui sopra).
+ */
+export const VIE_MERCATO = [
+  { punti: [[19, -366], [33, -366], [83, -366], [88, -366]], larghezza: 5 },
+  { punti: [[87, -322], [87, -345], [88, -366]], larghezza: 4 },
+  { punti: [[33, -384.5], [33, -377.5], [33, -366], [33, -356.5], [33, -349.5], [33, -342]], larghezza: 3 },
+  { punti: [[83, -384.5], [83, -377.5], [83, -366], [83, -356.5], [83, -349.5]], larghezza: 3 },
+  ...[-384.5, -377.5, -356.5, -349.5].map(z => ({ punti: [33, 46, 58, 70, 83].map(x => [x, z]), larghezza: 3.2 }))
+];
 
 /** La tenda sopra il banco del mercato, su quattro pali (come prima del 28 ottobre). */
 function tenda(cant, P, y, R) {
@@ -111,8 +144,9 @@ function cambiatore(cant, P0, y, R) {
   posa(cant, 'banco_cambio', P, y);
   blocca(P, -0.85, 0.85, -0.95, 0.45);
   const [sx, sz] = P.p(0, -0.75);
-  S.seduti.push({ x: sx, z: sz, y, dir: P.dir(+1), ruoli: ['mercante'] });
-  if (R.vero(0.7)) figura(P, R.tra(-0.3, 0.3), 1.0, -1, ['mercante', 'cavaliere', 'popolano', 'mercantessa'], 'parla');
+  S.seduti.push(artigiano('cambiatore', { mestiere: true, x: sx, z: sz, y, dir: P.dir(+1), ruoli: ['mercante'], gesto: 'conta', davanti: P.p(0, 2.2) }));
+  if (R.vero(0.7)) figura(P, R.tra(-0.3, 0.3), 1.0, -1, ['mercante', 'cavaliere', 'popolano', 'mercantessa'], 'parla', CLIENTE);
+  siCompra(P, 1.0, 0);
   S.suoni.push({ tipo: 'monete', x: P.x, z: P.z, r: 9 });
 }
 
@@ -156,8 +190,9 @@ function calimala(cant, lotti, strade, R) {
     // le pezze sul banco, ciascuna del suo colore
     for (const bx of [-0.72, -0.24, 0.24, 0.72]) if (R.vero(0.85)) posa(cant, 'pezze', P, y, R.scegli(PANNI), true, bx + R.tra(-0.05, 0.05), R.tra(-0.08, 0.04), 0.86);
     blocca(Pm, -1.25, 1.25, 0, 1.5);
-    figura(Pm, R.tra(-0.5, 0.5), 0.3, +1, ['mercante', 'artigiano'], R.vero(0.5) ? 'parla' : 'fermo');
-    if (R.vero(0.6)) figura(Pm, R.tra(-0.6, 0.6), 2.1, -1, ['mercante', 'mercantessa', 'cavaliere', 'nobildonna', 'fantesca'], 'parla');
+    artigiano('mercante', figura(Pm, R.tra(-0.5, 0.5), 0.3, +1, ['mercante', 'artigiano'], R.vero(0.5) ? 'parla' : 'fermo'));
+    if (R.vero(0.6)) figura(Pm, R.tra(-0.6, 0.6), 2.1, -1, ['mercante', 'mercantessa', 'cavaliere', 'nobildonna', 'fantesca'], 'parla', CLIENTE);
+    siCompra(Pm, 2.1, -0.5, 0.5);
   });
   return n;
 }
@@ -172,7 +207,7 @@ function fucina(cant, lotti, strade, R) {
   const P = davantiA(L, 1.4);
   posa(cant, 'fucina', P, y);
   blocca(P, -1.8, 1.8, -1.4, 1.35);
-  figura(P, 0.4, -0.35, +1, ['artigiano'], 'fermo');            // il fabbro all'incudine
+  artigiano('fabbro', figura(P, 0.4, -0.35, +1, ['artigiano'], 'martella', { attrezzi: ['martello'] }));            // il fabbro all'incudine
   figura(P, 1.15, 0.35, -1, ['ragazzo', 'artigiano'], 'guarda'); // il garzone alla tinozza
   // in strada, il cavallo da ferrare legato, e il maniscalco accanto
   // un po' più avanti lungo la strada, perché non nasconda la forgia a chi arriva
@@ -196,8 +231,9 @@ function notai(cant, lotti, strade, R) {
     posa(cant, 'banco_notaio', P, y);
     blocca(Pm, -1.25, 1.25, 0, 1.5);
     const [sx, sz] = P.p(0, -0.75);
-    S.seduti.push({ x: sx, z: sz, y: y + 0.03, dir: P.dir(+1), ruoli: ['mercante', 'chierico'] });
-    figura(Pm, 0.3, 2.2, -1, ['popolano', 'popolana', 'mercante'], 'parla');
+    S.seduti.push({ mestiere: true, davanti: P.p(0, 2.2), x: sx, z: sz, y: y + 0.03, dir: P.dir(+1), ruoli: ['mercante', 'chierico'] });
+    figura(Pm, 0.3, 2.2, -1, ['popolano', 'popolana', 'mercante'], 'parla', CLIENTE);
+    siCompra(Pm, 2.2, 0.3);
     out.push([P.x, P.z]);
   }
   // all'angolo sud-ovest del mercato, all'aperto
@@ -205,9 +241,10 @@ function notai(cant, lotti, strade, R) {
   posa(cant, 'banco_notaio', P, y);
   blocca(P, -0.55, 0.55, -0.95, 0.35);
   const [sx, sz] = P.p(0, -0.75);
-  S.seduti.push({ x: sx, z: sz, y, dir: P.dir(+1), ruoli: ['mercante', 'chierico'] });
-  figura(P, -0.3, 1.0, -1, ['artigiano', 'mercante'], 'parla');
-  figura(P, 0.45, 1.25, -1, ['popolana', 'mercantessa'], 'attesa');
+  S.seduti.push({ mestiere: true, davanti: P.p(0, 2.2), x: sx, z: sz, y, dir: P.dir(+1), ruoli: ['mercante', 'chierico'] });
+  figura(P, -0.3, 1.0, -1, ['artigiano', 'mercante'], 'parla', CLIENTE);
+  figura(P, 0.45, 1.25, -1, ['popolana', 'mercantessa'], 'attesa', CLIENTE);
+  siCompra(P, 1.15, -0.35, 0.45);
   out.push([P.x, P.z]);
   return out;
 }
@@ -218,22 +255,28 @@ function notai(cant, lotti, strade, R) {
  */
 export function costruisciMestieri(cant, griglia, lotti, strade) {
   const R = rng(1202);
-  Object.assign(S, { fermi: [], seduti: [], cavalli: [], rettangoli: [], suoni: [], panni: [], vecchie: null, feriale: false });
+  Object.assign(S, { fermi: [], seduti: [], clienti: [], cavalli: [], rettangoli: [], suoni: [], panni: [], vecchie: null, feriale: false });
   let n = 0, posti = {};
   cant.inVariante('feriale', () => {
     mercato(cant, R);
     n = calimala(cant, lotti, strade, R);
     posti.fucina = fucina(cant, lotti, strade, R);
     posti.notai = notai(cant, lotti, strade, R);
+    // in fondo e con un seme suo: i banchi di prima restano dov'erano
+    if (!NEL_1300) posti.botteghe = botteghe({ cant, griglia, lotti, S, posto, posa, blocca, figura, artigiano, davantiA, fronte, siCompra });
   });
   posti.panni = S.panni;
-  return { panni: n, figure: S.fermi.length + S.seduti.length, posti };
+  const artigiani = [...S.fermi, ...S.seduti].filter(f => f.artigiano).map(f => ({ id: f.artigiano, x: f.x, z: f.z, davanti: f.davanti }));
+  return { panni: n, figure: S.fermi.length + S.seduti.length, posti, artigiani };
 }
 
-/** Chi sta ai banchi, per la giornata: nessuno nei giorni di festa. */
-export function figureDeiMestieri(giornata) {
+/** I posti dove si ferma chi compra, nei giorni di lavoro. */
+export const postiDiChiCompra = giornata => (giornata.festa ? [] : S.clienti);
+
+/** Chi sta ai banchi, per la giornata: nessuno nei giorni di festa. Con «vivi» chi compra non è fermo lì: ci va (mondo/vita-quotidiana.js). */
+export function figureDeiMestieri(giornata, vivi = false) {
   if (giornata.festa) return { fermi: [], seduti: [], cavalliFermi: [] };
-  return { fermi: S.fermi, seduti: S.seduti, cavalliFermi: S.cavalli };
+  return { fermi: vivi ? S.fermi.filter(f => !f.cliente) : S.fermi, seduti: S.seduti, cavalliFermi: S.cavalli };
 }
 
 /** I suoni dei mestieri, per suoni.js: solo nei giorni di lavoro. */

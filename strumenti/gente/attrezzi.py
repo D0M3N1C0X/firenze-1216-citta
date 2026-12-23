@@ -20,7 +20,8 @@ sys.path.insert(0, os.path.join(QUI, '..', 'vegetazione'))
 sys.path.insert(0, os.path.join(QUI, '..', 'campagna'))
 import vegetazione as V
 from campagna import cassa
-USCITA = os.path.abspath(os.path.join(QUI, '..', '..', '..', 'unity', 'Firenze1216', 'Assets', 'Modelli', 'Attrezzi'))
+# per la città nel browser: ATTREZZI_USCITA=../../public/vita/attrezzi, e in fondo i nomi da fare (gli altri restano come sono)
+USCITA = os.path.abspath(os.environ.get('ATTREZZI_USCITA') or os.path.join(QUI, '..', '..', '..', 'unity', 'Firenze1216', 'Assets', 'Modelli', 'Attrezzi'))
 
 LEGNO, FERRO, VIMINI, TELA, COCCIO = (0.42, 0.33, 0.23), (0.2, 0.2, 0.21), (0.55, 0.43, 0.26), (0.72, 0.66, 0.52), (0.6, 0.36, 0.24)
 
@@ -166,6 +167,37 @@ def bara(R, P):          # la bara del corteo (IV4): un piano di assi su due sta
     for y in (-0.8, 0.0, 0.8): cassa(P, -0.38, 0.38, y - 0.03, y + 0.03, -0.07, -0.04, LEGNO, R)
 
 
+# --- le botteghe della città nel browser (22 dicembre 2026, src/mondo/botteghe.js)
+def mannaia(R, P):       # la mannaia del beccaio: manico corto, lama larga
+    cassa(P, -0.014, 0.014, -0.011, 0.011, -0.07, 0.07, LEGNO, R)
+    cassa(P, -0.075, 0.02, -0.003, 0.003, 0.07, 0.27, (0.5, 0.5, 0.52), R)
+
+
+def pertica(R, P):       # la pertica del tintore, per girare i panni nella caldaia
+    V.tubo(P, [(0, 0, -1.0), (0.01, 0, -0.3), (0, 0, 0.55)], [0.022, 0.02, 0.017], LEGNO, R, n=6, nodoso=0.1)
+
+
+def pala(R, P):          # la pala del fornaio, con un pane sopra
+    V.tubo(P, [(0, 0, -0.5), (0, 0, 0.75)], [0.017, 0.017], LEGNO, R, n=6, nodoso=0.04)
+    cassa(P, -0.14, 0.14, -0.009, 0.009, 0.72, 1.08, LEGNO, R)
+
+
+def rocca(R, P):         # la rocca: un'asta con il pennecchio di lana in cima
+    V.tubo(P, [(0, 0, -0.45), (0, 0, 0.5)], [0.011, 0.009], LEGNO, R, n=6, nodoso=0.06)
+    V.ciuffo(P, (0, 0, 0.38), 0.075, (0.86, 0.82, 0.72), R, schiaccia=1.9, suddivisioni=2)
+
+
+def fuso(R, P):          # il fuso che pende dal filo, con la fusaiola di terracotta
+    V.tubo(P, [(0, 0, -0.36), (0, 0, 0.0)], [0.0022, 0.0022], (0.86, 0.82, 0.72), R, n=4, nodoso=0.0)
+    V.tubo(P, [(0, 0, -0.62), (0, 0, -0.52), (0, 0, -0.36)], [0.004, 0.008, 0.004], LEGNO, R, n=6, nodoso=0.0)
+    V.ciuffo(P, (0, 0, -0.48), 0.024, (0.86, 0.82, 0.72), R, schiaccia=1.8, suddivisioni=1)
+    V.ciuffo(P, (0, 0, -0.575), 0.022, COCCIO, R, schiaccia=0.6, suddivisioni=1)
+
+
+def boccale(R, P):       # il boccale di chi beve all'osteria
+    V.tubo(P, [(0, 0, -0.05), (0, 0, 0.05)], [0.033, 0.042], LEGNO, R, n=9, nodoso=0.02)
+
+
 # nome: (funzione, mano, a quali movimenti serve, come si porta). La «presa» è la regola con cui l'attrezzo segue la persona
 # (la usano gesti.py per le anteprime e, in Unity, lo script della gente):
 #   due mani   l'asse dell'attrezzo passa per le due mani, con la testa lontano dal petto; l'origine alla mano destra
@@ -196,13 +228,20 @@ ATTREZZI = {
     'fascina': (fascina, 'destra', ['cammina', 'cammina_lento'], 'appesa alla mano per la corda'),
     'libro': (libro, 'sinistra', ['cammina', 'cammina_lento', 'passeggia'], 'sul palmo'),
     'rotolo': (rotolo, 'sinistra', ['cammina', 'passeggia'], 'sul palmo, contro il braccio'),
+    'mannaia': (mannaia, 'destra', ['trita'], 'impugnata'),
+    'pertica': (pertica, 'due mani', ['spazza'], 'impugnata, dentro la caldaia'),
+    'pala': (pala, 'due mani', ['spazza', 'fermo'], 'impugnata, verso la bocca del forno'),
+    'rocca': (rocca, 'sinistra', ['fila'], 'dritta nella mano, contro la spalla'),
+    'fuso': (fuso, 'destra', ['fila'], 'appeso al filo'),
+    'boccale': (boccale, 'destra', ['beve'], 'nella mano'),
 }
 PRESA = {'sega': 'impugnato', 'martello': 'impugnato', 'zappa': 'due mani', 'scure': 'due mani', 'scopa': 'due mani', 'cesta': 'appeso', 'secchio': 'appeso',
          'sacco': 'appeso', 'brocca': 'impugnato', 'ciotola': 'palmo', 'bastone': 'verticale', 'sgabello': 'sedile',
          'tagliere': 'palmo', 'coltello': 'impugnato', 'mazza': 'impugnato', 'registro': 'palmo', 'bara': 'a spalla',
-         'fascina': 'appeso', 'libro': 'palmo', 'rotolo': 'palmo'}
+         'fascina': 'appeso', 'libro': 'palmo', 'rotolo': 'palmo',
+         'mannaia': 'impugnato', 'pertica': 'due mani', 'pala': 'due mani', 'rocca': 'appeso', 'fuso': 'appeso', 'boccale': 'appeso'}
 # dove sta la parte che lavora rispetto all'origine: +1 in cima (zappa, scure), -1 in fondo (scopa)
-TESTA = {'zappa': 1, 'scure': 1, 'scopa': -1}
+TESTA = {'zappa': 1, 'scure': 1, 'scopa': -1, 'pertica': -1, 'pala': 1}
 
 
 def esporta(nome, P, info):
@@ -218,8 +257,11 @@ def esporta(nome, P, info):
 
 
 if __name__ == '__main__':
-    indice = {}
+    solo = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
+    vecchio = os.path.join(USCITA, 'indice.json')
+    indice = json.load(open(vecchio)) if solo and os.path.exists(vecchio) else {}
     for k, (nome, (fa, mano, movimenti, come)) in enumerate(ATTREZZI.items()):
+        if solo and nome not in solo: continue
         R = random.Random(300 + k * 11); P = V.Parte(); fa(R, P)
         indice[nome] = esporta(nome, P, {'mano': mano, 'movimenti': movimenti, 'come': come, 'presa': PRESA[nome], 'testa': TESTA.get(nome, 0), 'asse': 'x' if PRESA[nome] == 'impugnato' else ''})
     json.dump(indice, open(os.path.join(USCITA, 'indice.json'), 'w'), indent=1, ensure_ascii=False)

@@ -1,9 +1,11 @@
 import {
-  Color, DataTexture, DoubleSide, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial,
-  NoColorSpace, RGBAFormat, RepeatWrapping, SRGBColorSpace, TextureLoader, UnsignedByteType
+  Color, DataTexture, DataUtils, DoubleSide, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial,
+  HalfFloatType, NoColorSpace, RedFormat, RGBAFormat, RepeatWrapping, SRGBColorSpace, TextureLoader, UnsignedByteType
 } from 'three';
 import { GENERATORI } from './texture-gen.js';
+import { STRADE_U } from './uso-strade.js';
 import { GLSL_OMBRA_NUVOLE, uniformiNuvole } from './cielo.js';
+import { creaInvecchia } from '../collana/invecchia.js';
 
 /* =====================================================================
    MATERIALI — fotografie CC0 dove le abbiamo, texture generate per il resto.
@@ -83,15 +85,29 @@ function sfasaCopie(m) {
  * Scelte d'aspetto, non dati (decisione del 15 novembre 2026: muri e tetti meno uniformi).
  * Vale anche per le copie per istanze (le case di Blender) e per i pezzi del kit.
  */
+const VIA = `
+        // la via (mondo/uso-strade.js): schizzi di fango più alti, il muro lucidato dalle spalle, il verde dell'umido in basso
+        float usoV = texture2D(tStrade, (vPosMondo.xz - oStrade.xy) / oStrade.z).b;
+        float altV = vPosMondo.y - texture2D(tQuotaUso, (vPosMondo.xz - oQuotaUso.xy) * oQuotaUso.z).r, lunV = vPosMondo.x + vPosMondo.z;
+        float forV = smoothstep(0.02, 0.1, usoV) * (0.45 + 0.55 * usoV);
+        float ondV = rumoreT(vec2(lunV * 0.9, 5.0)) * 0.6 + rumoreT(vec2(lunV * 4.0, altV * 2.0)) * 0.4;
+        float schV = 1.0 - smoothstep(0.1, 0.4 + 1.3 * usoV, altV + 0.7 * (0.5 - ondV));
+        schV = max(schV, step(0.8, rumoreT(vec2(lunV * 16.0, altV * 16.0))) * (1.0 - smoothstep(0.5, 0.9 + usoV, altV)));
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.3, 0.24, 0.18) + vec3(0.02, 0.013, 0.007), schV * forV);
+        float spaV = forV * smoothstep(0.7, 1.1, altV) * (1.0 - smoothstep(1.4, 1.9, altV)) * smoothstep(0.3, 0.7, rumoreT(vec2(lunV * 0.5, 9.0)));
+        diffuseColor.rgb *= 1.0 - 0.35 * spaV;
+        float verV = forV * (1.0 - smoothstep(0.4, 3.2, altV)) * smoothstep(0.5, 0.75, rumoreT(vec2(lunV * 0.35 + 7.0, altV * 0.5)));
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.5, 0.62, 0.34), verV * 0.85);
+        diffuseColor.rgb *= 1.0 - 0.45 * usoV * smoothstep(0.45, 0.8, colT) * smoothstep(1.5, 4.0, altV);`;
 const INVECCHIA = {
   muro: `
         float colT = rumoreT(vec2((vPosMondo.x + vPosMondo.z) * 1.7, vPosMondo.y * 0.11 + 3.1));
-        diffuseColor.rgb *= 1.0 - 0.22 * smoothstep(0.55, 0.9, colT);`,
+        diffuseColor.rgb *= 1.0 - 0.22 * smoothstep(0.55, 0.9, colT);${VIA}`,
   intonaco: `
         float colT = rumoreT(vec2((vPosMondo.x + vPosMondo.z) * 1.7, vPosMondo.y * 0.11 + 3.1));
         diffuseColor.rgb *= 1.0 - 0.2 * smoothstep(0.55, 0.9, colT);
         float chT = rumoreT(qT * 3.1 + 11.0) * 0.65 + rumoreT(qT * 9.0 + 2.0) * 0.35;
-        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.62, 0.55, 0.48), smoothstep(0.62, 0.7, chT));`,
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.62, 0.55, 0.48), smoothstep(0.62, 0.7, chT));${VIA}`,
   tetto: `
         float filaT = hashT(floor(vPosMondo.xz * 2.6));
         diffuseColor.rgb *= 0.86 + 0.24 * filaT;
@@ -116,6 +132,7 @@ export function invecchia(m, tipo = '', seconda = null) {
   const due = m.userData.seconda;
   m.onBeforeCompile = sh => {
     uniformiNuvole(sh);
+    for (const n of ['tStrade', 'oStrade', 'tQuotaUso', 'oQuotaUso']) sh.uniforms[n] = STRADE_U[n];
     if (due) { sh.uniforms.tSeconda = { value: due.map }; sh.uniforms.scalaSeconda = { value: due.scala }; sh.uniforms.tintaSeconda = { value: due.tinta }; }
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vPosMondo;')
@@ -134,6 +151,7 @@ vPosMondo = (modelMatrix * pMondo).xyz;`);
 varying vec3 vPosMondo;
 ${GLSL_OMBRA_NUVOLE}
 ${due ? 'uniform sampler2D tSeconda; uniform float scalaSeconda; uniform vec3 tintaSeconda;' : ''}
+uniform sampler2D tStrade, tQuotaUso; uniform vec3 oStrade, oQuotaUso;
 float hashT(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float rumoreT(vec2 p) {
   vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -149,6 +167,28 @@ float rumoreT(vec2 p) {
         diffuseColor.rgb *= ombraNuvole(vPosMondo.xz);`);
   };
   m.customProgramCacheKey = () => 'invecchia-' + tipo + (due ? '-2' : '');
+}
+
+/*
+ * Il piede dei muri (collana/invecchia.js, comune con «Dopo il 79»): la
+ * fascia scura e gli schizzi di fango dove il muro tocca la strada, alta
+ * circa un metro [scelta d'aspetto]. Le colature e le macchie qui ci sono
+ * già (INVECCHIA), quindi si prende solo il piede. La quota del suolo sotto
+ * ogni muro la dà una mappa delle quote del luogo (impostaQuotaMuri).
+ */
+export const PIEDE = creaInvecchia({ metri: 1, piede: 1.0, forza: 0.9 });
+/** La mappa delle quote per il piede dei muri: q(x, z) campionata ogni 8 m su un quadrato di lato m centrato in (x, z). */
+export function impostaQuotaMuri(q, { x, z, lato }, n = 256) {
+  const dati = new Uint16Array(n * n), x0 = x - lato / 2, z0 = z - lato / 2, d = lato / (n - 1);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) dati[j * n + i] = DataUtils.toHalfFloat(q(x0 + i * d, z0 + j * d));
+  const t = new DataTexture(dati, n, n, RedFormat, HalfFloatType);
+  t.magFilter = t.minFilter = LinearFilter; t.needsUpdate = true;
+  // il texel i cade sul suo centro: lo spazio coperto va da x0 - d/2 a x0 + lato + d/2
+  const L = lato + d;
+  STRADE_U.tQuotaUso.value = t; STRADE_U.oQuotaUso.value.set(x0 - d / 2, z0 - d / 2, 1 / L);      // anche per l'uso delle vie
+  const vecchia = PIEDE.uni.uInvMappa.value;
+  if (PIEDE.impostaQuota(t, [x0 - d / 2, z0 - d / 2, 1 / L, 1 / L])) for (const m of Object.values(MAT)) m.needsUpdate = true;
+  vecchia?.dispose();
 }
 
 // risoluzione delle texture generate: piena per quelle che si vedono da vicino
@@ -259,6 +299,7 @@ export async function creaMateriali(qualita = 'alta', avanzamento = () => {}) {
     MAT[nome] = materiale(tex[nome], t ? { color: new Color(...t) } : {});
     const vecchio = { conci: 'muro', pietrame: 'muro', intonaco: 'intonaco', coppi: 'tetto', lastre: '', terra: 'strada' }[nome];
     if (vecchio !== undefined) invecchia(MAT[nome], vecchio, seconde[nome]);
+    if (vecchio === 'muro' || vecchio === 'intonaco') { PIEDE.applica(MAT[nome]); MAT[nome].userData.piede = true; }
     else sfasaCopie(MAT[nome]);
   }
   // il porfido delle colonne del Battistero e il cotto del pavimento di Santa Reparata

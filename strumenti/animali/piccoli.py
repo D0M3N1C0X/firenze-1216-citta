@@ -10,6 +10,7 @@
 # aggiunge a animali.json le andature con la loro velocità.
 #   cane      passo (zampe a coppie diagonali, coda che scodinzola), fermo
 #             (si guarda intorno), annusa (muso a terra)
+#   maiale    passo, fermo, grufola (23 dicembre 2026, per le strade vissute)
 #   gallina   passo (la testa che va avanti e indietro), becca, fermo
 #   piccione  passo, becca, vola (ali che battono)
 # Forme e colori sono un'ipotesi: un cane da pagliaio, galline rosse e
@@ -127,13 +128,60 @@ def cane():
         if n == 'corpo': return {'loc': (0, 0, 0.004 * S(P2 * t * 4))}
         return {}
     def annusa(n, t):
-        if n == 'collo': return {'rot': (0.7 + 0.08 * S(P2 * t * 6), 0, 0.2 * S(P2 * t))}
+        if n == 'collo': return {'rot': (-0.8 + 0.08 * S(P2 * t * 6), 0, 0.2 * S(P2 * t))}
         if n == 'coda': return {'rot': (0, 0, 0.15 * S(P2 * t * 2))}
         return {}
     info = {'_misure': {'altezza': 0.55, 'lunghezza': 0.85}}
     info['passo'] = {'durata': round(azione('passo', tutti, passo, 0.5), 3), 'velocita': 1.3}
     info['fermo'] = {'durata': round(azione('fermo', tutti, fermo, 3.0), 3), 'velocita': 0}
     info['annusa'] = {'durata': round(azione('annusa', tutti, annusa, 2.0), 3), 'velocita': 0}
+    return rad, info
+
+
+# --------------------------------------------------------------- il maiale
+def maiale():
+    """Un maiale magro e setoloso, scuro con la fascia chiara sulle spalle, come quelli
+    dipinti in Toscana nel Trecento [da verificare per il 1216]: più vicino al cinghiale che ai maiali di oggi."""
+    nero = materiale('setole', (0.07, 0.06, 0.055), 0.8); chiaro = materiale('cinta', (0.52, 0.42, 0.34), 0.8); grugno_m = materiale('grugno', (0.28, 0.19, 0.17), 0.5)
+    rad = perno('maiale', (0, 0, 0))
+    corpo = pezzo('corpo', 'sfera', (0.36, 0.98, 0.44), (0, 0, 0.5), rad, nero)
+    pezzo('groppa', 'sfera', (0.33, 0.46, 0.41), (0, -0.24, 0.01), corpo, nero)
+    pezzo('spalle', 'sfera', (0.35, 0.44, 0.45), (0, 0.24, 0.005), corpo, nero)
+    pezzo('cinta', 'cilindro', (0.375, 0.475, 0.13), (0, 0.17, 0.0), corpo, chiaro, rot=(1.571, 0, 0))
+    pezzo('criniera', 'sfera', (0.05, 0.7, 0.1), (0, 0.08, 0.21), corpo, nero)
+    collo = perno('collo', (0, 0.36, 0.02), corpo)
+    pezzo('testa', 'sfera', (0.23, 0.36, 0.26), (0, 0.13, 0.0), collo, nero)
+    pezzo('muso', 'cilindro', (0.115, 0.125, 0.22), (0, 0.32, -0.05), collo, nero, rot=(1.35, 0, 0))
+    pezzo('grugno', 'cilindro', (0.12, 0.13, 0.025), (0, 0.435, -0.075), collo, grugno_m, rot=(1.35, 0, 0))
+    for x in (-0.085, 0.085): pezzo('orecchio', 'cono', (0.1, 0.035, 0.17), (x, 0.13, 0.13), collo, nero, rot=(-0.9, 0, 0))
+    coda = perno('coda', (0, -0.48, 0.08), corpo)
+    pezzo('pelo coda', 'cilindro', (0.02, 0.02, 0.2), (0, -0.03, -0.09), coda, nero, rot=(-0.3, 0, 0))
+    zampe = {}
+    for nome, x, y in (('AS', -0.11, 0.27), ('AD', 0.11, 0.27), ('PS', -0.11, -0.3), ('PD', 0.11, -0.3)):
+        z = perno('zampa ' + nome, (x, y, -0.1), corpo)
+        pezzo('coscia ' + nome, 'sfera', (0.14, 0.2, 0.28), (0, 0, -0.04), z, chiaro if nome[0] == 'A' else nero)
+        pezzo('gamba ' + nome, 'cilindro', (0.07, 0.08, 0.3), (0, 0, -0.25), z, chiaro if nome[0] == 'A' else nero)
+        zampe[nome] = z
+    tutti = [corpo, collo, coda, *zampe.values()]
+    fasi = {'AS': 0, 'PD': 0, 'AD': 0.5, 'PS': 0.5}
+    def passo(n, t):
+        if n.startswith('zampa'): return {'rot': (0.32 * S(P2 * (t + fasi[n[-2:]])), 0, 0)}
+        if n == 'collo': return {'rot': (-0.15 + 0.06 * S(P2 * t * 2), 0, 0)}
+        if n == 'coda': return {'rot': (0, 0, 0.3 * S(P2 * t))}
+        if n == 'corpo': return {'loc': (0, 0, 0.01 * S(P2 * t * 2))}
+        return {}
+    def fermo(n, t):
+        if n == 'collo': return {'rot': (0.06 * S(P2 * t * 2), 0, 0.25 * S(P2 * t))}
+        if n == 'coda': return {'rot': (0, 0, 0.5 * S(P2 * t * 3))}
+        return {}
+    def grufola(n, t):
+        if n == 'collo': return {'rot': (-0.62 + 0.09 * S(P2 * t * 4), 0, 0.18 * S(P2 * t))}
+        if n == 'coda': return {'rot': (0, 0, 0.4 * S(P2 * t * 2))}
+        return {}
+    info = {'_misure': {'altezza': 0.74, 'lunghezza': 1.3}}
+    info['passo'] = {'durata': round(azione('passo', tutti, passo, 0.8), 3), 'velocita': 0.7}
+    info['fermo'] = {'durata': round(azione('fermo', tutti, fermo, 3.0), 3), 'velocita': 0}
+    info['grufola'] = {'durata': round(azione('grufola', tutti, grufola, 2.4), 3), 'velocita': 0}
     return rad, info
 
 
@@ -168,8 +216,8 @@ def uccello(nome, scala, piume, ala_col, becco_col, cresta=False):
     def becca(n, t):
         u = t * 3 % 1
         giu = max(0.0, S(P2 * u)) ** 2
-        if n == 'collo': return {'rot': (1.3 * giu, 0, 0), 'loc': (0, 0.02 * scala * giu, -0.03 * scala * giu)}
-        if n == 'corpo': return {'rot': (0.25 * giu, 0, 0)}
+        if n == 'collo': return {'rot': (-1.3 * giu, 0, 0), 'loc': (0, 0.02 * scala * giu, -0.03 * scala * giu)}
+        if n == 'corpo': return {'rot': (-0.45 * giu, 0, 0)}
         return {}
     def fermo(n, t):
         if n == 'collo': return {'rot': (0, 0, 0.6 * S(P2 * t) * (1 if (t * 4) % 1 < 0.5 else 0.3))}
@@ -201,8 +249,10 @@ if __name__ == '__main__':
     bpy.context.scene.render.fps = FPS
     indice_f = os.path.join(USCITA, 'animali.json')
     indice = json.load(open(indice_f)) if os.path.exists(indice_f) else {}
-    for nome, fa in (('cane', cane), ('gallina', lambda: uccello('gallina', 1.6, (0.62, 0.3, 0.12), (0.45, 0.2, 0.08), (0.85, 0.65, 0.2), cresta=True)),
+    solo = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []        # python piccoli.py -- maiale: solo quello
+    for nome, fa in (('cane', cane), ('maiale', maiale), ('gallina', lambda: uccello('gallina', 1.6, (0.62, 0.3, 0.12), (0.45, 0.2, 0.08), (0.85, 0.65, 0.2), cresta=True)),
                      ('piccione', lambda: uccello('piccione', 1.0, (0.5, 0.52, 0.56), (0.38, 0.4, 0.45), (0.25, 0.22, 0.22)))):
+        if solo and nome not in solo: continue
         pulisci()
         rad, info = fa()
         esporta(rad, nome)

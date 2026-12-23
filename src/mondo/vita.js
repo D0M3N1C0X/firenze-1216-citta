@@ -1,6 +1,7 @@
-import { InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Vector3 } from 'three';
+import { InstancedMesh, Matrix4, Quaternion, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { LIBERO, PIAZZA, RECINTO, STRADA } from './griglia.js';
+import { AttrezziInMano, caricaAttrezzi, haAttrezzo, materialeColori, partiDi } from './attrezzi.js';
 import { quota } from './terreno.js';
 import { rng } from './rumore.js';
 
@@ -115,35 +116,23 @@ export function segnaArredo(griglia, vita) {
 }
 
 /* ------------------------------------------------------------ i modelli */
-let MODELLI = null;       // { arredo: { nome: [{ geo, mat }] }, attrezzi: { nome: { geo, info } } }
+let ARREDO = null;        // { nome: [{ geo, mat }] }; gli attrezzi in mano: mondo/attrezzi.js
 export async function caricaVita() {
-  const loader = new GLTFLoader();
-  const [ia, it] = await Promise.all(['./vita/arredo/indice.json', './vita/attrezzi/indice.json'].map(u => fetch(u).then(r => r.json())));
-  const colori = new MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0 });
-  const parti = async url => {
-    const g = await loader.loadAsync(url); g.scene.updateMatrixWorld(true);
-    const out = [];
-    g.scene.traverse(o => { if (o.isMesh) { const geo = o.geometry.clone(); geo.applyMatrix4(o.matrixWorld); out.push({ geo, mat: o.material.map ? o.material : colori }); } });
-    return out;
-  };
-  const arredo = {}, attrezzi = {};
-  await Promise.all([
-    ...Object.keys(ia).map(async n => { arredo[n] = await parti(`./vita/arredo/${n}.glb`); }),
-    ...Object.entries(it).map(async ([n, info]) => { attrezzi[n] = { parti: await parti(`./vita/attrezzi/${n}.glb`), info }; })
-  ]);
-  MODELLI = { arredo, attrezzi };
-  return MODELLI;
+  const indice = await fetch('./vita/arredo/indice.json').then(r => r.json());
+  const loader = new GLTFLoader(), colori = materialeColori(), out = {};
+  await Promise.all([caricaAttrezzi(), ...Object.keys(indice).map(async n => { out[n] = await partiDi(`./vita/arredo/${n}.glb`, loader, colori); })]);
+  return (ARREDO = out);
 }
 
 const SU = new Vector3(0, 1, 0);
 export class Vita {
   constructor(scene, vita) {
-    this.scene = scene; this.vita = vita; this.mesh = []; this.attrezzi = []; this.visibile = true;
+    this.scene = scene; this.vita = vita; this.mesh = []; this.mani = new AttrezziInMano(scene);
     // l'arredo, per istanze: un InstancedMesh per modello e per parte
     const per = {};
     for (const o of vita.arredo) (per[o.nome] ||= []).push(o);
     const m = new Matrix4(), q = new Quaternion(), p = new Vector3(), s = new Vector3();
-    for (const [nome, lista] of Object.entries(per)) for (const { geo, mat } of MODELLI.arredo[nome] || []) {
+    for (const [nome, lista] of Object.entries(per)) for (const { geo, mat } of ARREDO[nome] || []) {
       const im = new InstancedMesh(geo, mat, lista.length);
       lista.forEach((o, k) => im.setMatrixAt(k, m.compose(p.set(o.x, o.y, o.z), q.setFromAxisAngle(SU, o.dir), s.setScalar(o.scala))));
       im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere();
@@ -157,16 +146,10 @@ export class Vita {
 
   /** Dopo che Abitanti ha creato le figure: a chi ha un attrezzo, lo mette in mano. */
   attacca(abitanti, festa) {
-    for (const a of this.attrezzi) for (const o of a.oggetti) this.scene.remove(o);
-    this.attrezzi = [];
-    const persone = this.persone(festa).filter(g => g.attrezzo && MODELLI.attrezzi[g.attrezzo]);
-    for (const g of persone) {
+    this.mani.togli();
+    for (const g of this.persone(festa).filter(g => haAttrezzo(g.attrezzo))) {
       const f = abitanti.figure.find(f => f.fermo && f.modello && Math.abs(f.x - g.x) < 0.01 && Math.abs(f.z - g.z) < 0.01);
-      if (!f) continue;
-      const ossa = {}; f.mesh.traverse(o => { if (o.isBone) ossa[o.name] = o; });
-      const mod = MODELLI.attrezzi[g.attrezzo];
-      const oggetti = mod.parti.map(({ geo, mat }) => { const o = new Mesh(geo, mat); o.castShadow = true; this.scene.add(o); return o; });
-      this.attrezzi.push({ f, ossa, info: mod.info, oggetti, sedile: null });
+      if (f) this.mani.metti(f, g.attrezzo);
     }
   }
 
@@ -174,41 +157,13 @@ export class Vita {
   portano(abitanti) {
     const R = rng(77);
     for (const f of abitanti.figure) {
-      if (f.fermo || !f.modello || !f.azione) continue;
+      if (f.fermo || !f.modello || !f.azione || f.attrezzi?.length) continue;
       const lento = /lento|vecchio/.test(f.azione.getClip().name);
       const cosa = lento ? (R.vero(0.45) ? 'bastone' : null) : R.vero(0.28) ? R.scegli(['cesta', 'cesta', 'secchio', 'sacco']) : null;
-      if (!cosa || !MODELLI.attrezzi[cosa]) continue;
-      const ossa = {}; f.mesh.traverse(o => { if (o.isBone) ossa[o.name] = o; });
-      const mod = MODELLI.attrezzi[cosa];
-      const oggetti = mod.parti.map(({ geo, mat }) => { const o = new Mesh(geo, mat); o.castShadow = true; this.scene.add(o); return o; });
-      this.attrezzi.push({ f, ossa, info: mod.info, oggetti, sedile: null });
+      if (cosa) this.mani.metti(f, cosa);
     }
   }
 
-  visibili(on) { this.visibile = on; for (const im of this.mesh) im.visible = on; for (const a of this.attrezzi) for (const o of a.oggetti) o.visible = on; }
-
-  /** Ogni fotogramma: gli attrezzi seguono le mani (solo vicino a chi guarda). */
-  aggiorna(cam) {
-    if (!this.visibile) return;
-    const D = new Vector3(), S = new Vector3(), petto = new Vector3(), p = new Vector3(), d = new Vector3(), q = new Quaternion(), t = new Vector3();
-    for (const a of this.attrezzi) {
-      const vicino = Math.hypot(a.f.x - cam.x, a.f.z - cam.z) < 55 && a.f.mesh.visible !== false;
-      for (const o of a.oggetti) o.visible = vicino;
-      if (!vicino || !a.ossa.RightHand || !a.ossa.LeftHand) continue;
-      a.f.mesh.updateWorldMatrix(true, true);
-      const palmo = (mano, dita, out) => { a.ossa[mano].getWorldPosition(out); if (a.ossa[dita]) out.lerp(a.ossa[dita].getWorldPosition(t), 0.7); return out; };
-      palmo('RightHand', 'RightFingerBase', D); palmo('LeftHand', 'LeftFingerBase', S);
-      const presa = a.info.presa; p.copy(D); d.copy(SU);
-      if (presa === 'due mani') {
-        d.copy(S).sub(D).normalize(); (a.ossa.Spine1 || a.ossa.Spine).getWorldPosition(petto);
-        if (d.dot(t.copy(D).add(S).multiplyScalar(0.5).sub(petto)) < 0) d.negate();
-        d.multiplyScalar(a.info.testa || 1);
-      } else if (presa === 'impugnato') { d.setFromMatrixColumn(a.ossa.RightHand.matrixWorld, 0).normalize(); }
-      else if (presa === 'palmo') p.copy(S).y += 0.03;
-      else if (presa === 'appeso') p.copy(a.info.mano === 'sinistra' ? S : D).y -= 0.04;
-      else if (presa === 'sedile') { if (!a.sedile) { a.ossa.Hips.getWorldPosition(t); a.sedile = new Vector3(t.x, t.y - 0.12, t.z); } p.copy(a.sedile); }
-      q.setFromUnitVectors(SU, d);
-      for (const o of a.oggetti) { o.position.copy(p); o.quaternion.copy(q); }
-    }
-  }
+  visibili(on) { for (const im of this.mesh) im.visible = on; this.mani.visibili(on); }
+  aggiorna(cam) { this.mani.aggiorna(cam); }
 }
