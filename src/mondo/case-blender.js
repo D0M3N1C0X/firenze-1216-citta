@@ -105,7 +105,7 @@ export class CaseBlender {
     this.case = [];
     const perTipo = {};
     for (const L of lotti) {
-      if (!daBlender(L)) continue;
+      if (L.visitabile || !daBlender(L)) continue;
       let { nome, W, tinta } = tipoDi(L);
       if (!MODELLI[nome]) continue;
       const D = MODELLI[nome].info.D;

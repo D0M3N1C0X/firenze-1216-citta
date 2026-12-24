@@ -262,6 +262,19 @@ export const LUOGHI = [
     ]
   },
   {
+    // solo nel 1216: è una casa generata, scelta in mondo/casa-bottega.js
+    id: 'casa-bottega', epoca: '1216',
+    nome: 'La casa con bottega',
+    pos: [90.4, -320.5], raggio: 10, davanti: [85.2, -321.2],
+    luogo: { livello: 'ipotesi', nota: 'una casa qualunque di via Calimala, generata dal programma: nessuna fonte la ricorda' },
+    forma: { livello: 'ipotesi', nota: 'bottega ad arco e porta di casa accanto, tre piani sopra; l\'interno è ricostruito per confronto con case più tarde' },
+    testo: 'In questa casa si entra. Passa dalla porta accanto all\'arco: davanti c\'è la bottega, con il banco e le pezze sugli scaffali; dietro il tramezzo il fondaco, dove si tengono le balle di panno e i conti. Dalla scala in fondo si sale nella sala, nella camera e nella cucina sotto il tetto. Come fosse davvero l\'interno di una bottega fiorentina nel 1216 non lo sappiamo: le case di mercanti che si visitano oggi, come Palazzo Davanzati, sono di un secolo dopo.',
+    fonti: [
+      'Confronto: Palazzo Davanzati, metà del Trecento, con le botteghe a terra e la cucina al terzo piano (visittuscany.com, «Il museo di Palazzo Davanzati a Firenze») [da verificare su fonte scientifica]',
+      'Disposizione, misure e arredi: ipotesi del modello (strumenti/monumenti/FONTI.md, § 10, lacuna 100)'
+    ]
+  },
+  {
     id: 'fucina',
     nome: 'La fucina e il maniscalco',
     pos: [81, -164], raggio: 10,

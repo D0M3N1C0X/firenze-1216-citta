@@ -173,6 +173,21 @@ Dal 23 dicembre 2026 nella torre si sale. Nessuna fonte letta finora descrive l'
 
 **Lacuna 96.** La distribuzione interna di una torre fiorentina intorno al 1216: serve il libro di Casali, oppure i rilievi di una torre conservata.
 
+## 10. La casa con bottega di via Calimala · luogo e forma «ipotesi»
+
+Dal 23 dicembre 2026 si entra anche in una casa comune: una di quelle generate lungo Calimala, dietro un banco di panni. Il modello è `casa_bottega`; il lotto lo sceglie `src/mondo/casa-bottega.js`, solo nella città del 1216. Non è la casa di nessuno, e nessuna fonte la ricorda.
+
+**Dal confronto** (secondario e più tardo, `[da verificare]`):
+- Palazzo Davanzati, costruito «verso la metà del XIV secolo»: a terra una loggia di tre arcate «originariamente aperta ed utilizzata come bottega», la cucina al terzo piano: [visittuscany.com](https://www.visittuscany.com/it/attrazioni/il-museo-di-palazzo-davanzati-a-firenze/), consultato il 23 dicembre 2026. È un palazzo di un secolo e mezzo dopo, e molto più grande;
+- la cucina in alto, il fumo che esce dal tetto, i camini a muro più tardi: come per la torre (§ 9).
+
+**Ipotesi del modello:**
+- la bottega davanti e il fondaco dietro un tramezzo di tavole; il muretto sotto l'arco che fa da banco; la porta di casa accanto;
+- una stanza grande per piano, a 4,30, 7,70 e 11,10 m; la scala di legno, ripida, contro il muro di fondo;
+- tutti i mobili, i panni e i loro colori; il saccone del garzone in cucina.
+
+**Lacuna 100.** Una casa di mercante o d'artigiano a Firenze nel primo Duecento: come era divisa, chi ci viveva, si abitava sopra la bottega? Servono scavi, atti di vendita o divisione, inventari. Si lega alle lacune 57, 87 e 94 del kit.
+
 ## 6. Lacune (seguono le 37–41 del kit)
 
 42. **Il lato della pietra di Marte**: il capo del ponte in città (le cronache) o in Oltrarno (Vossilla, da Cinelli)? Va controllato il testo di Vossilla e, in Villani, il capitolo sull'omicidio.

@@ -177,3 +177,22 @@ Le passeggiate durano quanto nella realtà, ma l'orologio corre trenta volte pi�
 93. **L'orario di lavoro nel primo Duecento.** Una campana apriva e chiudeva la giornata delle botteghe? Quando si mangiava?
 94. **Casa e bottega.** Chi lavorava al mercato e nelle botteghe abitava sopra, accanto, o in un altro quartiere?
 95. **Chi portava le merci in città.** Portatori a pagamento, garzoni, contadini con i loro animali? Con quali carichi?
+
+## 12. Le persone viste da vicino (23 dicembre 2026)
+
+I modelli di Blender restano 36, o 87 con la qualità alta; ognuno però serve per più persone, che adesso hanno ciascuna un viso, un'età, una statura, vesti e copricapo suoi (`src/mondo/aspetto.js`) e un modo suo di stare e di muoversi (`src/mondo/portamento.js`). **È tutto un'ipotesi nostra**: per questa parte non abbiamo letto nessuna fonte. Le proporzioni sono scelte a caso, con pesi decisi da noi, e non sono una statistica.
+
+| Che cosa | Livello | Motivo o fonte |
+|---|---|---|
+| Uomini: cappuccio con la mantellina, alzato o calato; cuffia di lino legata sotto il mento; berretto di lana; cappello di paglia per i campi; capo scoperto | ipotesi | fogge che di solito si attribuiscono al Duecento in Europa **[da verificare per Firenze]** |
+| Donne: velo che ricade sulle spalle, velo con il soggolo, cuffia; ghirlanda per le ragazze | ipotesi | come sopra; quali donne portassero il soggolo **[da verificare]** |
+| Lane non tinte e tinture smorte per il popolo, tinte più piene per i mercanti, rosso per i nobili | ipotesi | scelta nostra, come le tinte del § 7 **[da verificare]** |
+| Quasi tutti rasati, ma non ogni giorno; la barba piena in pochi, più fra i vecchi | ipotesi | scelta nostra **[da verificare]** |
+| Rughe, capelli grigi, pelle segnata dal sole per chi lavora all'aperto | ipotesi | scelta nostra, per far vedere le età |
+| Mani alla cintura, in grembo, dietro la schiena; chi ascolta guarda chi parla; si parla uno per volta | ipotesi | i movimenti sono di attori di oggi (CMU), le aggiunte sono calcolate |
+
+**Lacune** (seguono la 96, della torre degli Amidei):
+
+97. **I copricapi a Firenze intorno al 1216.** Chi portava cappuccio, cuffia, berretto; da quando le donne sposate portavano il soggolo?
+98. **I colori del vestire.** Quali tinte erano alla portata di un artigiano fiorentino, e c'erano già limiti di ceto?
+99. **Barbe e capelli.** Come li portavano gli uomini nel primo Duecento toscano?

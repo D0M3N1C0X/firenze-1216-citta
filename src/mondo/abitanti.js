@@ -4,6 +4,8 @@ import {
 } from 'three';
 import { clone as clonaScheletro } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { rng, smooth } from './rumore.js';
+import { creaPersona } from './aspetto.js';
+import { Discorso, VICINO, aggiungi, portamento, sceltaPasso, togliAggiunte, voltoVivo } from './portamento.js';
 import { PROFILO } from './qualita.js';
 
 /* =====================================================================
@@ -374,6 +376,7 @@ export class Abitanti {
     const modelli = opz.modelli;
     this.infoMov = modelli?.infoMov;
     const varianti = modelli ? modelli.varianti : [];
+    this.varianti = varianti; this.ricca = Boolean(modelli?.ricca); this.persone = 0; this.discorsi = [];
     if (!modelli) for (let i = 0; i < (opz.varianti || 48); i++) varianti.push(creaFigura(1000 + i));
     const altezza = v => modelli ? v.info.altezza : v.altezza;
     const archi = g.archi.filter(([a, b]) => g.nodi[a].vicini.length + g.nodi[b].vicini.length > 2);
@@ -389,7 +392,7 @@ export class Abitanti {
       f.inCentro = inCentro;
       f.da = a; f.a = b; f.t = R(); f.corsiaMax = Math.max(0, larg / 2 - 0.6); f.corsia = R.tra(-1, 1) * f.corsiaMax * 0.7;
       f.ritmo = f.clipVel ? R.tra(0.9, 1.1) : R.tra(0.95, 1.35);
-      f.vel = (f.clipVel || 1) * f.ritmo * (altezza(v) / 1.68);
+      f.vel = (f.clipVel || 1) * f.ritmo * ((f.v?.altezza ?? altezza(v)) / 1.68);
       if (f.azione && f.clipVel) f.azione.timeScale = f.vel / f.clipVel;
       this.figure.push(f);
     }
@@ -445,7 +448,7 @@ export class Abitanti {
     }
     // gruppi fermi a parlare, dove la gente si raduna
     for (const [x, z, n] of (opz.gruppi || [])) {
-      const cx = x, cz = z;
+      const cx = x, cz = z, membri = [];
       for (let k = 0; k < n; k++) {
         const v = varianti[R.intero(0, varianti.length - 1)];
         const a = k / n * Math.PI * 2 + R.tra(-0.3, 0.3), r = 0.75 + 0.15 * n;
@@ -455,8 +458,9 @@ export class Abitanti {
         f.fermo = true; f.x = x; f.z = z;
         f.dir = Math.atan2(cx - f.x, cz - f.z);
         f.parla = R.tra(0, 10);
-        this.figure.push(f);
+        this.figure.push(f); membri.push(f);
       }
+      if (modelli && membri.length > 1) this.discorsi.push(new Discorso(this, membri, rng(77 + this.discorsi.length)));
     }
     this.tempo = 0;
   }
@@ -477,14 +481,12 @@ export class Abitanti {
   }
 
   /** Una figura di Blender: copia dello scheletro e un mixer di animazione. */
-  nuovaModello(v, R, ruolo) {
-    const radice = clonaScheletro(v.scene);
-    const maglie = [];
-    radice.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; maglie.push(o); } });
+  nuovaModello(v, R, ruolo, seme = this.nuovoSeme()) {
+    const p = this.persona(v, seme), radice = p.radice, maglie = p.maglie;
     this.scene.add(radice);
     const mixer = new AnimationMixer(radice);
     let nome = ruolo;
-    if (ruolo === 'cammina') nome = v.info.eta > 0.75 ? 'cammina_lento' : R.scegli(['cammina2', 'cammina2', 'passeggia', 'cammina_lento']);
+    if (ruolo === 'cammina') nome = sceltaPasso(v.info, R);
     const clip = v.clip[nome] || v.clip.cammina2 || Object.values(v.clip)[0];
     const azione = mixer.clipAction(clip);
     azione.play();
@@ -492,16 +494,26 @@ export class Abitanti {
     const info = this.infoMov?.[clip.name] || {};
     return {
       mesh: radice, maglie, mixer, azione, clip: v.clip, clipVel: info.velocita ? info.velocita * v.scala : 0, ombra: true, accum: 0,
-      x: 0, z: 0, dir: 0, fermo: false, sfasa: R.tra(0, 100), v: { altezza: v.info.altezza }, modello: true, variante: v,
+      x: 0, z: 0, dir: 0, fermo: false, sfasa: R.tra(0, 100), v: { altezza: v.info.altezza * p.statura }, modello: true, variante: v, ...p.vivo,
       passo: ruolo === 'cammina' ? clip.name : 'cammina2', ritmo: 1
     };
   }
 
+  /** Ogni persona ha un numero suo, da cui vengono viso, vesti e portamento: sempre gli stessi a ogni apertura. */
+  nuovoSeme() { return 1216 + ++this.persone * 7919; }
+
+  /** Il corpo di una persona, con il suo viso e le sue vesti (mondo/aspetto.js); se il modello non lo permette, la figura com'è. */
+  persona(v, seme) {
+    const p = creaPersona(v, rng(seme), this.varianti, this.ricca);
+    if (p) return { ...p, vivo: { seme, volto: p.volto, dettagli: p.dettagli, ossa: p.ossa, foggia: p.foggia, porta: portamento(v.info, p.eta, seme + 1, v.info.mantello) } };
+    const radice = clonaScheletro(v.scene), maglie = [], ossa = {};
+    radice.traverse(o => { if (o.isBone) ossa[o.name] = o; if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; maglie.push(o); } });
+    return { radice, maglie, ossa, statura: 1, vivo: { seme } };
+  }
+
   /** Una figura seduta: copia dello scheletro nella posa POSA_SEDUTA, senza animazione. */
   nuovaSeduta(v, R, p) {
-    const r = clonaScheletro(v.scene);
-    const maglie = [], ossa = {};
-    r.traverse(o => { if (o.isBone) ossa[o.name] = o; if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; maglie.push(o); } });
+    const c = this.persona(v, this.nuovoSeme()), r = c.radice, { maglie, ossa } = c;
     r.userData.riposo = Object.fromEntries(Object.entries(ossa).map(([n, o]) => [n, o.quaternion.clone()]));
     r.userData.ossa = ossa;
     r.updateMatrixWorld(true);
@@ -511,7 +523,7 @@ export class Abitanti {
     // il bacino sulla panca: piano della panca a 0,45 m dal pavimento
     return {
       mesh: r, maglie, x: p.x, z: p.z, dir: p.dir, yFisso: p.y + 0.45 + 0.07 - anche, fermo: true, statico: true,
-      ombra: true, accum: 0, sfasa: R.tra(0, 100), v: { altezza: v.info.altezza }, modello: true,
+      ombra: true, accum: 0, sfasa: R.tra(0, 100), v: { altezza: v.info.altezza * c.statura }, modello: true, ...c.vivo,
       gesto: GESTI[p.gesto], artigiano: p.artigiano, attrezzi: p.attrezzi, posto: p, variante: v
     };
   }
@@ -533,6 +545,7 @@ export class Abitanti {
   }
   /** Si ferma con un movimento sul posto, oppure riprende a camminare. */
   ferma(f, si, nome) {
+    if (!si && f.fermo) f.avvio = 0.15;                    // si riparte piano
     f.fermo = si;
     this.movimento(f, si ? nome : f.inMano?.includes('sacco') ? 'porta' : f.passo);
   }
@@ -560,7 +573,7 @@ export class Abitanti {
   }
   /** La stessa persona di una figura seduta, in piedi: per andare e tornare dal lavoro. */
   gemello(f) {
-    const g = this.nuovaModello(f.variante, rng(Math.round(f.sfasa * 1000)), 'fermo');
+    const g = this.nuovaModello(f.variante, rng(Math.round(f.sfasa * 1000)), 'fermo', f.seme);
     Object.assign(g, { fermo: true, nascosto: true, x: f.x, z: f.z, dir: f.dir });
     g.mesh.visible = false;
     this.figure.push(g);
@@ -593,6 +606,7 @@ export class Abitanti {
       const a = posa[n] || POSA_SEDUTA[n] || [0, 0, 0], b = n === 'Neck' || n === 'Head' ? [0, volta * 0.5, 0] : POSA_SEDUTA[n] || a;
       m[n] = a.map((v, i) => v + (b[i] - v) * f.attento);
     }
+    voltoVivo(f, this.tempo);
     for (const [n, r] of Object.entries(m)) if (ossa[n]) ossa[n].quaternion.copy(riposo[n]).multiply(q.setFromEuler(e.set(...r)));
   }
 
@@ -633,12 +647,8 @@ export class Abitanti {
    * segue il passo e il sobbalzo dell'animale.
    */
   monta(cav, v) {
-    const r = clonaScheletro(v.scene);
-    const ossa = {};
-    r.traverse(o => {
-      if (o.isBone) ossa[o.name] = o;
-      if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; cav.maglie.push(o); }
-    });
+    const c = this.persona(v, this.nuovoSeme()), r = c.radice, ossa = c.ossa;
+    cav.maglie.push(...c.maglie); cav.dettagli = c.dettagli;
     r.userData.riposo = Object.fromEntries(Object.entries(ossa).map(([n, o]) => [n, o.quaternion.clone()]));
     r.userData.ossa = ossa;
     posaInSella(r);
@@ -669,13 +679,17 @@ export class Abitanti {
 
   /** Toglie tutte le figure dalla scena, per esempio quando cambia la giornata. */
   distruggi() {
-    for (const f of this.figure) { this.scene.remove(f.mesh); f.mixer?.stopAllAction(); }
+    for (const f of this.figure) { this.scene.remove(f.mesh); f.mixer?.stopAllAction(); f.seme && this.libera(f); }
     this.figure = [];
   }
+
+  /** Il viso e i materiali sono di quella persona sola: con lei se ne vanno anche dalla scheda grafica. */
+  libera(f) { for (const m of [...f.maglie, ...(f.dettagli || [])]) { if (m.name === 'pelle') m.geometry.dispose(); m.material.dispose(); m.skeleton?.dispose(); } }
 
   aggiorna(dt, cam) {
     if (this.nascosti) return;
     this.tempo += dt;
+    for (const d of this.discorsi) if (Math.hypot(d.membri[0].x - cam.x, d.membri[0].z - cam.z) < 60) d.aggiorna(this.tempo);
     const g = this.g;
     this.separa();
     for (const f of this.figure) {
@@ -710,7 +724,8 @@ export class Abitanti {
         const L = Math.hypot(Bn.x - A.x, Bn.z - A.z) || 1;
         let dv = Math.atan2(Bn.x - A.x, Bn.z - A.z) - f.dir; dv = Math.atan2(Math.sin(dv), Math.cos(dv));
         const allineata = f.inizio ? Math.max(0, Math.cos(dv)) ** 2 : 1;
-        const vel = (f.velEff ?? f.vel) * allineata;
+        f.avvio = Math.min(1, (f.avvio ?? 1) + dt / 0.8);
+        const vel = (f.velEff ?? f.vel) * allineata * f.avvio;
         f.t += vel * dt / L;
         // mentre si gira fa piccoli passi: il passo non si ferma del tutto
         if (f.azione && f.clipVel) f.azione.timeScale = Math.max(0.3 * f.vel, vel) / f.clipVel;
@@ -766,11 +781,14 @@ export class Abitanti {
       if (f.modello) {
         const ombra = d < PROFILO.genteOmbra;
         if (ombra !== f.ombra) { f.ombra = ombra; for (const m of f.maglie) m.castShadow = ombra; }
+        if (f.dettagli && f.occhiVisti !== d < VICINO) { f.occhiVisti = d < VICINO; for (const m of f.dettagli) m.visible = f.occhiVisti; }
         if (f.statico) { if (d < 45 && (f.gesto || f.conversa || f.attento)) this.muoviSeduto(f, dt); continue; }
         // da lontano si anima meno spesso, ma il tempo non si perde
         f.accum += dt;
         if (d > PROFILO.genteAnimata && ((this.tempo * 20 + f.sfasa) | 0) % 3) continue;
-        f.mixer.update(f.accum); f.accum = 0;
+        togliAggiunte(f); f.mixer.update(f.accum);
+        if (d < VICINO) aggiungi(f, f.accum, this.tempo, d, cam);
+        f.accum = 0;
         continue;
       }
       f.mesh.castShadow = d < 50;

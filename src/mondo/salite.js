@@ -9,9 +9,10 @@ import { Griglia, MONUMENTO, PIAZZA } from './griglia.js';
    da indice.json («piani» e «scale»); monumenti.js le registra qui quando
    posa l'edificio, i comandi (controlli.js, impostaPiano) ci camminano.
 
-   Una salita: { nome, scale: [[x, z]…], piani: [{ id, y, griglia, quotaIn }] }.
-   scale[k] è il punto da cui si prende la rampa k, uguale sotto e sopra:
-   porta dal piano k−1 (−1 è il piano terra) al piano k.
+   Una salita: { nome, scale: [[x, z]…], arrivi, piani: [{ id, y, griglia, quotaIn }] }.
+   La rampa k porta dal piano k−1 (−1 è il piano terra) al piano k: scale[k]
+   è il punto da cui si prende sotto, arrivi[k] quello in cima. Con le scale
+   a pioli i due punti sono lo stesso, e nell'indice c'è solo «scale».
    ===================================================================== */
 
 export const SALITE = [];
@@ -25,6 +26,7 @@ export function registraSalita(nome, S, info, y) {
   SALITE.push({
     nome,
     scale: info.scale.map(p => S.mondo(...p)),
+    arrivi: (info.arrivi || info.scale).map(p => S.mondo(...p)),
     centro: S.mondo(info.W / 2, -info.D * 0.4),
     piani: info.piani.map(p => {
       const griglia = new Griglia(min, max, CELLA), q = y + p.y;
@@ -36,15 +38,16 @@ export function registraSalita(nome, S, info, y) {
   });
 }
 
-/** La rampa a portata di mano: { salita, k, verso } con il piano k in cui si arriva (−1: a terra), o null. */
+/** La rampa più vicina entro r: { salita, k, punto, arrivo, su } con il piano k in cui si arriva (−1: a terra), o null. */
 export function rampaVicina(pos, piano, r = 1.5) {
+  let trovata = null;
   for (const s of SALITE) {
     const qui = piano ? s.piani.indexOf(piano) : -1;
     if (piano && qui < 0) continue;
-    for (const [rampa, k] of [[qui + 1, qui + 1], [qui, qui - 1]]) {
-      const p = s.scale[rampa];
-      if (p && Math.hypot(p[0] - pos.x, p[1] - pos.z) < r) return { salita: s, k, punto: p, su: k > qui };
+    for (const [p, q, k] of [[s.scale[qui + 1], s.arrivi[qui + 1], qui + 1], [s.arrivi[qui], s.scale[qui], qui - 1]]) {
+      const d = p ? Math.hypot(p[0] - pos.x, p[1] - pos.z) : Infinity;
+      if (d < r) { r = d; trovata = { salita: s, k, punto: p, arrivo: q, su: k > qui }; }
     }
   }
-  return null;
+  return trovata;
 }

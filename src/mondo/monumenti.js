@@ -469,7 +469,7 @@ export function quotaPavimento(x, z) {
  * Da coordinate del modello di Blender (bx lungo la facciata, by negativa
  * verso l'interno) al mondo, per un modello posato con matriceLotto.
  */
-function sistemaLocale(px, pz, nx, nz) {
+export function sistemaLocale(px, pz, nx, nz) {
   const tx = nz, tz = -nx;
   return {
     mondo: (bx, by) => [px + bx * tx - by * nx, pz + bx * tz - by * nz],
@@ -478,7 +478,7 @@ function sistemaLocale(px, pz, nx, nz) {
 }
 
 /** La quota più alta del terreno su un rettangolo del modello, per posare un pavimento piano. */
-function quotaMassima(S, x0, x1, y0, y1) {
+export function quotaMassima(S, x0, x1, y0, y1) {
   let y = -Infinity;
   for (let bx = x0; bx <= x1 + 1e-6; bx += 1) for (let by = y0; by <= y1 + 1e-6; by += 1) y = Math.max(y, quota(...S.mondo(bx, by)));
   return y + 0.03;
@@ -489,7 +489,7 @@ function quotaMassima(S, x0, x1, y0, y1) {
  * percorribili, quelli degli ostacoli (mobili, battenti) no; il pavimento
  * entra in quotaPavimento. Rettangoli [x0, x1, y0, y1] del modello.
  */
-function apriInterno(griglia, S, info, y, nome = '', chiesa = false) {
+export function apriInterno(griglia, S, info, y, nome = '', chiesa = false) {
   const rett = ([x0, x1, y0, y1], v) => griglia.poligono([S.mondo(x0, y0), S.mondo(x1, y0), S.mondo(x1, y1), S.mondo(x0, y1)], v);
   for (const r of info.pavimento || []) rett(r, PIAZZA);
   for (const r of info.ostacoli || []) rett(r, MONUMENTO);

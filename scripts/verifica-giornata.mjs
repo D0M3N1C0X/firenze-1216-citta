@@ -20,6 +20,7 @@ import { Cantiere } from '../src/mondo/cantiere.js';
 import { costruisciMonumenti } from '../src/mondo/monumenti.js';
 import { soloIndice } from '../src/mondo/modelli.js';
 import { lottizza } from '../src/mondo/edifici.js';
+import { apriCasaBottega } from '../src/mondo/casa-bottega.js';
 import { costruisciMura, costruisciPalizzata } from '../src/mondo/mura.js';
 import { costruisciBorghi } from '../src/mondo/fondale.js';
 import { costruisciMestieri, figureDeiMestieri, grigliaDeiMestieri, postiDiChiCompra, VIE_MERCATO } from '../src/mondo/mestieri.js';
@@ -50,6 +51,7 @@ const cant = new Cantiere(), X = TRACCIATO.map(p => p[0]), Z = TRACCIATO.map(p =
 costruisciMonumenti(cant, griglia); costruisciMura(cant, griglia);
 const lotti = lottizza(griglia, strade.filter(s => !s.fuori), { dentro: dentroTracciato, riquadro: [Math.min(...X), Math.min(...Z), Math.max(...X), Math.max(...Z)], riempimento: 28000 });
 const borghi = costruisciBorghi(cant, griglia, strade); costruisciPalizzata(cant, griglia);
+apriCasaBottega(cant, griglia, lotti);
 costruisciMestieri(cant, griglia, lotti, strade);
 grigliaDeiMestieri(griglia, false);
 // botti, carri, panche e casse di un giorno di lavoro (mondo/strade-vive.js): la gente deve girarci intorno

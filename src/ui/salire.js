@@ -46,7 +46,7 @@ export class Salire {
       if (sfuma) { velo.classList.add('su'); await new Promise(f => setTimeout(f, 280)); }
       // intanto ci si può essere spostati altrove («Vai a…», la visita): allora non si sale più
       if (c.piano !== prima || c.volo || Math.hypot(c.pos.x - r.punto[0], c.pos.z - r.punto[1]) > 4) return;
-      const [x, z] = r.punto, [cx, cz] = r.salita.centro, piano = r.salita.piani[r.k] || null;
+      const [x, z] = r.arrivo, [cx, cz] = r.salita.centro, piano = r.salita.piani[r.k] || null;
       c.colloca(x, z, Math.atan2(-(cx - x), -(cz - z)), -0.08);
       if (piano) c.impostaPiano(piano);
       c.aggiorna(0.016);

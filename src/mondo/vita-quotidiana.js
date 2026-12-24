@@ -1,6 +1,7 @@
 import { trovaCammino } from './cammino.js';
 import { haAttrezzo } from './attrezzi.js';
 import { rng } from './rumore.js';
+import { Discorso } from './portamento.js';
 
 /* =====================================================================
    LA GIORNATA DEGLI ABITANTI (22 dicembre 2026)
@@ -143,7 +144,7 @@ export function passoLaterale(vie, x, z, davanti) {
 export function porteDiCasa(lotti, griglia, vie) {
   const out = [];
   for (const L of lotti) {
-    if (L.tipo !== 'casa' || L.retro || L.interno || L.W < 6) continue;
+    if (L.tipo !== 'casa' || L.retro || L.interno || L.visitabile || L.W < 6) continue;
     const a = L.W * 0.82, x = L.px + L.nz * a, z = L.pz - L.nx * a, fuori = { x: x - L.nx * 0.8, z: z - L.nz * 0.8 };
     if (!griglia.percorribile(fuori.x, fuori.z)) continue;
     const p = { x: x - L.nx * 0.15, z: z - L.nz * 0.15, passo: fuori };
@@ -154,11 +155,10 @@ export function porteDiCasa(lotti, griglia, vie) {
 }
 
 /* ---------------------------------------------------------- la regia */
-const COMPRA = ['parla', 'guarda', 'attesa', 'parla', 'indica'];
+const COMPRA = ['parla', 'guarda', 'attesa', 'parla', 'guarda'];       // non «indica»: il braccio va in alto, verso il cielo
 const NOBILI = ['cavaliere', 'nobildonna', 'chierico', 'monaco'];
 const PORTATORI = ['popolano', 'artigiano', 'contadino', 'ragazzo'];
 const SALUTI = [['saluta', 'inchino'], ['saluta', 'saluta'], ['inchino', 'inchino']];
-const DISCORSI = [['parla', 'ascolta'], ['discute', 'ascolta'], ['parla', 'ride'], ['indica', 'ascolta']];
 const distanza = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 export class VitaQuotidiana {
@@ -374,13 +374,13 @@ export class VitaQuotidiana {
       const pa = { x: cx - ux * 0.6, z: cz - uz * 0.6, dir: Math.atan2(ux, uz) }, pb = { x: cx + ux * 0.6, z: cz + uz * 0.6, dir: Math.atan2(-ux, -uz) };
       if (!this.ab.griglia.percorribile(pa.x, pa.z) || !this.ab.griglia.percorribile(pb.x, pb.z)) continue;
       const s = this.R.scegli(SALUTI), inc = { a, b, parlano: this.t + 2.7, fino: this.t + this.R.tra(9, 24), detto: false };
-      a.vq.incontro = b.vq.incontro = inc; a.meta = pa; b.meta = pb;
+      a.vq.incontro = b.vq.incontro = inc; a.guardaChi = b; b.guardaChi = a; a.meta = pa; b.meta = pb;
       this.ab.ferma(a, true, s[0]); this.ab.ferma(b, true, s[1]);
       this.incontri.push(inc);
       return;
     }
   }
-  sciogli(i) { for (const f of [i.a, i.b]) { f.meta = null; f.vq.incontro = null; f.vq.pausa = this.t + this.R.tra(40, 90); this.ab.ferma(f, false); } }
+  sciogli(i) { i.discorso?.finisce(); i.a.guardaChi = i.b.guardaChi = null; for (const f of [i.a, i.b]) { f.meta = null; f.vq.incontro = null; f.vq.pausa = this.t + this.R.tra(40, 90); this.ab.ferma(f, false); } }
 
   aggiorna(dt, ora, cam) {
     // il cursore dell'ora, una scena del racconto, un nuovo giorno: ognuno va direttamente al suo posto
@@ -388,7 +388,8 @@ export class VitaQuotidiana {
     this.ora = ora; this.t += dt;
     this.incontri = this.incontri.filter(i => {
       if (this.t > i.fino) { this.sciogli(i); return false; }
-      if (!i.detto && this.t > i.parlano) { i.detto = true; const d = this.R.scegli(DISCORSI); this.ab.ferma(i.a, true, d[0]); this.ab.ferma(i.b, true, d[1]); }
+      if (!i.detto && this.t > i.parlano) { i.detto = true; i.discorso = new Discorso(this.ab, [i.a, i.b], this.R); }
+      i.discorso?.aggiorna(this.t);
       return true;
     });
     if (this.t > this.prossimoIncontro) { this.prossimoIncontro = this.t + 0.4; this.cercaIncontri(cam); }

@@ -59,6 +59,7 @@ import { giornata as giornataL, suLingua, t } from './ui/lingua.js';
 import { Racconto } from './ui/racconto.js';
 import { Dialogo } from './ui/dialogo.js';
 import { SALITE } from './mondo/salite.js';
+import { apriCasaBottega } from './mondo/casa-bottega.js';
 import { Salire } from './ui/salire.js';
 import { STANZE } from './dati/stanze.js';
 import { Visita } from './ui/visita.js';
@@ -210,7 +211,7 @@ const racconto = new Racconto({
 });
 // la visita guidata (dati/visita.js): a ogni tappa la città porta nel punto di vista
 // parlare con gli artigiani nelle botteghe (dati/artigiani.js)
-// le scale della torre degli Amidei (mondo/salite.js)
+// le scale della torre degli Amidei e della casa con bottega (mondo/salite.js)
 const salire = new Salire({
   controlli: () => mondo.controlli,
   sfuma: () => !movimentoRidotto,
@@ -365,6 +366,7 @@ async function costruisci() {
   // la città casa per casa fino alle mura (dati/cerchia.js); fuori, i borghi
   // nel 1300 la città vecchia è più fitta: più tentativi di riempire gli isolati (ipotesi)
   const lotti = lottizza(griglia, strade.filter(s => NEL_1300 ? !s.fuoriVecchia : !s.fuori), { dentro: dentroTracciato, riquadro: RIQUADRO_CERCHIA, riempimento: NEL_1300 ? RIEMPIMENTO_1300 : 28000 });
+  apriCasaBottega(cantiere, griglia, lotti);       // la casa di Calimala in cui si entra (mondo/casa-bottega.js)
   // a blocchi, ridando la mano al browser: così la pagina non si blocca e la barra avanza
   for (let i = 0; i < lotti.length; i += 250) {
     costruisciLotti(cantiere, lotti.slice(i, i + 250));
@@ -870,6 +872,8 @@ function artigianoVicino(p) {
 function vaiA(l) {
   const c = mondo.controlli;
   c.esciPiano();
+  // un luogo in cui si entra dice da dove guardarlo, per non arrivare già dentro
+  if (l.davanti && !c.volo) { const [x, z] = l.davanti; c.colloca(x, z, Math.atan2(-(l.pos[0] - x), -(l.pos[1] - z)), 0.08); return; }
   // si guarda il luogo da qualche metro, da un punto dove si può stare
   for (let r = 8; r < 40; r += 2) for (let a = 0; a < Math.PI * 2; a += Math.PI / 8) {
     const x = l.pos[0] + Math.cos(a) * r, z = l.pos[1] + Math.sin(a) * r;

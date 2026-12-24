@@ -640,7 +640,7 @@ export function costruisciLotti(cant, lotti) {
   let n = 0;
   for (const L of lotti) {
     // le case con un tipo di Blender le disegna mondo/case-blender.js, per istanze
-    if (daBlender(L)) continue;
+    if (L.visitabile || daBlender(L)) continue;      // visitabile: mondo/casa-bottega.js
     if (L.tipo === 'torre') torre(cant, L); else casa(cant, L);
     n++;
   }

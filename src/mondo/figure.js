@@ -79,7 +79,7 @@ export async function caricaFigure(ricca = false, avanzamento = () => {}) {
     }
   });
   const disponibili = varianti.filter(Boolean);
-  return disponibili.length ? { varianti: disponibili, infoMov } : null;
+  return disponibili.length ? { varianti: disponibili, infoMov, ricca } : null;
 }
 
 /**

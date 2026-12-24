@@ -1333,6 +1333,161 @@ def campi_posa():
     )
 
 
+# --- la casa con bottega di Calimala: tutto ipotesi (FONTI.md, § 10) ------------
+# W e D sono quelle del lotto generato (src/mondo/casa-bottega.js lo controlla)
+CB = dict(W=7.09, D=9.25, t=0.55, H0=4.3, HP=3.4)
+CB_SALA, CB_CAMERA, CB_CUCINA = CB['H0'], CB['H0'] + CB['HP'], CB['H0'] + 2 * CB['HP']
+CB_ARCO, CB_PORTA = (3.0, 2.8, 2.3), (5.9, 1.3, 2.0)       # centro, larghezza, imposta
+CB_TAGLIO = (2.7, 5.0, -8.7, -7.72)                         # la botola lunga della scala
+CB_TRAMEZZO = -5.3
+
+
+def scala_legno(P, x0, x1, y0, y1, z0, z1):
+    """Una scala ripida di legno, fra due cosciali, da (x0, z0) a (x1, z1)."""
+    n = round((z1 - z0) / 0.24)
+    for k in range(1, n):
+        x, z = x0 + (x1 - x0) * k / n, z0 + (z1 - z0) * k / n
+        P.blocco(x - 0.13, x + 0.13, z - 0.045, z, y0 + 0.05, y1 - 0.05, 'legno', smusso=0.006)
+    for y in (y0, y1 - 0.06):
+        P.solido([(x, yy, z + dz) for x, z in ((x0 - 0.05, z0), (x1, z1 - 0.05)) for yy in (y, y + 0.06) for dz in (-0.0, 0.22 if z == z0 else -0.24)], 'legnoScuro', 0)
+    AR.trave(P, (x0 + 0.1, y1 - 0.03, z0 + 1.0), (x1, y1 - 0.03, z1 + 0.9), 0.06, 'legnoScuro')                # il corrimano
+    for x, z in ((x0 + 0.1, z0), (x1, z1)): P.blocco(x - 0.04, x + 0.04, z, z + 0.95, y1 - 0.07, y1 + 0.01, 'legnoScuro', smusso=0.006)
+
+
+def pila_panni(P, x, y, z, colori, larg=0.58, prof=0.38):
+    for k, c in enumerate(colori):
+        dx, dy = R.uniform(-0.025, 0.025), R.uniform(-0.02, 0.02)
+        P.blocco(x - larg / 2 + dx, x + larg / 2 + dx, z + k * 0.12, z + k * 0.12 + 0.115, y - prof / 2 + dy, y + prof / 2 + dy, c, smusso=0.012)
+
+
+def balla(P, x, y, z, lx=0.9, ly=0.55, h=0.5):
+    """Una balla di panni: tela legata con le corde."""
+    P.blocco(x - lx / 2, x + lx / 2, z, z + h, y - ly / 2, y + ly / 2, 'tela', smusso=0.07)
+    for k in (-0.28, 0.0, 0.28): P.blocco(x + k * lx - 0.012, x + k * lx + 0.012, z - 0.004, z + h + 0.008, y - ly / 2 - 0.008, y + ly / 2 + 0.008, 'cesta', smusso=0)
+
+
+def casa_bottega():
+    """Una casa di mercante su via Calimala in cui si entra: la bottega e il
+    fondaco a terra, la sala, la camera, la cucina sotto il tetto."""
+    W, D, t, H0, HP = (CB[k] for k in ('W', 'D', 't', 'H0', 'HP'))
+    Hm = CB_CUCINA + 2.5
+    P = K.Pezzo('casa_bottega')
+    fondo, dx = -D + t, W - t
+    metti = lambda che, x, y, rot=0.0, z=0.0: AR.posa(P, che, x, y, rot, z=z, K=K)
+    COL = ['drappo', 'drappoBlu', 'pannoVerde', 'tela', 'cesta']
+    # --- la facciata, di pietra: l'arco della bottega, la porta di casa, tre file di finestre
+    ax, aw, ai = CB_ARCO; px, pw, pi_ = CB_PORTA
+    fori = [arco_punti(ax, ai, aw, 'tondo', n=14), arco_punti(px, pi_, pw, 'tondo', n=10)]
+    fin = [(x, z) for z in (CB_SALA + 0.95, CB_CAMERA + 0.95) for x in (1.3, W / 2, W - 1.3)] + [(1.9, CB_CUCINA + 0.75), (W - 1.9, CB_CUCINA + 0.75)]
+    alta = lambda z: 1.05 if z < CB_CUCINA else 0.7
+    for x, z in fin: fori.append([(a, b + z) for a, b in arco_punti(x, alta(z), 0.8, 'tondo', n=10)])
+    lastra(P, [(0, -1.5), (W, -1.5), (W, Hm), (0, Hm)], fori, -t, 0, 'conci')
+    conci_arco(P, fori[0][2:], 0.42, -0.12, 0.05); conci_arco(P, fori[1][2:], 0.3, -0.12, 0.05)
+    for (x, z), f in zip(fin, fori[2:]):
+        conci_arco(P, f[2:], 0.22, -0.08, 0.04)
+        P.blocco(x - 0.5, x + 0.5, z - 0.1, z, -0.05, 0.1, 'conci', smusso=0.01)
+        for s in (-1, 1): P.blocco(min(x + s * 0.4, x + s * 0.36), max(x + s * 0.4, x + s * 0.36), z + 0.02, z + alta(z), -t - 0.3, -t + 0.1, 'legnoScuro', smusso=0.004)
+    for z in (CB_SALA, CB_CAMERA, CB_CUCINA): P.blocco(-0.02, W + 0.02, z - 0.16, z, -0.07, 0.1, 'conci', smusso=0.01)
+    # sotto l'arco, il muretto che fa da banco verso la strada; la porta di casa, aperta verso l'interno
+    P.blocco(ax - aw / 2, ax + aw / 2, -0.1, 0.8, -t + 0.05, -0.08, 'conci', smusso=0.015)
+    P.blocco(ax - aw / 2 - 0.05, ax + aw / 2 + 0.05, 0.8, 0.88, -t - 0.02, 0.0, 'lastre', smusso=0.012)
+    Bt = K.Pezzo('_'); K.anta(Bt, 0, pw - 0.06, 0, pi_ + 0.1, -0.03, 0.03)
+    innesta(P, Bt, Matrix.Translation((px + pw / 2 - 0.03, -t - 0.02, 0)) @ Matrix.Rotation(-math.pi / 2, 4, 'Z'))
+    P.blocco(px - pw / 2 - 0.2, px + pw / 2 + 0.2, -0.15, 0.015, -t, 0.2, 'conci', smusso=0.015)
+    # --- i muri ai lati e dietro, intonacati dentro
+    for x0, x1 in ((0, t), (W - t, W)): P.blocco(x0, x1, -1.5, Hm, -D, -t, 'pietrame', smusso=0)
+    P.blocco(t, W - t, -1.5, Hm, -D, fondo, 'pietrame', smusso=0)
+    for z0, z1 in ((0, H0 - 0.4), (CB_SALA, CB_CAMERA - 0.4), (CB_CAMERA, CB_CUCINA - 0.4)):
+        P.blocco(t, t + 0.02, z0, z1, fondo, -t, 'calce', smusso=0); P.blocco(dx - 0.02, dx, z0, z1, fondo, -t, 'calce', smusso=0)
+        P.blocco(t, dx, z0, z1, fondo, fondo + 0.02, 'calce', smusso=0)
+    # --- i solai e le scale, una sopra l'altra contro il muro di fondo
+    P.blocco(t, dx, -0.12, 0.0, fondo, -t, 'lastre', smusso=0)
+    for z in (CB_SALA, CB_CAMERA, CB_CUCINA):
+        solaio(P, W, D, z, [CB_TAGLIO], t)
+        a, b, c, d = CB_TAGLIO                                # il parapetto della botola, davanti e a sinistra
+        P.blocco(a - 0.06, b, z + 0.88, z + 0.94, d, d + 0.06, 'legnoScuro', smusso=0.006)
+        for x in (a - 0.03, (a + b) / 2, b - 0.04): P.blocco(x - 0.035, x + 0.035, z, z + 0.88, d, d + 0.06, 'legnoScuro', smusso=0.006)
+        P.blocco(a - 0.06, a, z + 0.88, z + 0.94, c, d, 'legnoScuro', smusso=0.006)
+    for x0, z0, z1 in ((1.5, 0.0, CB_SALA), (2.1, CB_SALA, CB_CAMERA), (2.1, CB_CAMERA, CB_CUCINA)): scala_legno(P, x0, 5.0, fondo + 0.03, fondo + 0.9, z0, z1)
+    # --- il tetto: due falde di coppi, il foro per il fumo sopra il focolare, i travicelli
+    yf, yr = 0.75, -D - 0.5; ym = (yf + yr) / 2; sal = (yf - yr) / 2 * 0.42
+    zt = lambda y: Hm + sal * (1 - abs(y - ym) / (yf - ym))
+    def falda(x0, x1, ya, yb, m, dz0=0.0, dz1=0.14): P.solido([(x, y, zt(y) + d) for x in (x0, x1) for y in (ya, yb) for d in (dz0, dz1)], m, 0)
+    fx0, fx1, fy0, fy1 = 1.6, 2.4, -5.0, -4.3                 # nella falda dietro il colmo
+    fy1 = min(fy1, ym - 0.1); fy0 = fy1 - 0.7
+    falda(-0.25, W + 0.25, yf, ym, 'coppi')
+    falda(-0.25, fx0, ym, yr, 'coppi'); falda(fx1, W + 0.25, ym, yr, 'coppi'); falda(fx0, fx1, ym, fy1, 'coppi'); falda(fx0, fx1, fy0, yr, 'coppi')
+    P.blocco(-0.25, W + 0.25, Hm + sal, Hm + sal + 0.2, ym - 0.18, ym + 0.18, 'coppi', smusso=0)
+    x = 0.2
+    while x < W - 0.1:
+        for ya, yb in ((yf - 0.02, ym), (ym, yr + 0.02)):
+            if yb > yf - 1 or not (fx0 - 0.05 < x < fx1 + 0.05 and yb < ym): falda(x - 0.05, x + 0.05, ya, yb, 'legnoScuro', -0.13, 0.0)
+        x += 0.45
+    for x0 in (0, W - 0.5): P.solido([(xx, y, z) for xx in (x0, x0 + 0.5) for y, z in ((0, Hm - 0.02), (-D, Hm - 0.02), (0, zt(0) + 0.04), (-D, zt(-D) + 0.04), (ym, Hm + sal + 0.04))], 'pietrame', 0)
+    P.blocco(t - 0.1, dx + 0.1, Hm - 0.1, Hm + 0.12, ym - 0.12, ym + 0.12, 'legnoScuro', smusso=0.01)                # la catena
+    P.blocco(W / 2 - 0.1, W / 2 + 0.1, Hm + 0.1, Hm + sal - 0.13, ym - 0.1, ym + 0.1, 'legnoScuro', smusso=0.01)
+
+    # --- la bottega: il banco, gli scaffali con le pezze, la canna per misurare
+    metti(lambda Q: K.tavola_cavalletti(Q, 2.2, 0.8, 0.86), 2.75, -2.6)
+    pila_panni(P, 2.0, -2.62, 0.86, ['drappo', 'drappoBlu']); pila_panni(P, 2.7, -2.55, 0.86, ['pannoVerde'])
+    P.blocco(1.7, 3.8, 0.86, 0.885, -2.98, -2.955, 'legnoScuro', smusso=0)
+    P.blocco(3.1, 3.75, 0.86, 0.875, -2.8, -2.3, 'drappo', smusso=0.004); P.solido([(x, y, z) for x in (3.1, 3.75) for y, z in ((-2.3, 0.875), (-2.19, 0.87), (-2.19, 0.35), (-2.21, 0.35))], 'drappo', 0)
+    for z in (0.35, 0.95, 1.55, 2.15): P.blocco(t, t + 0.45, z, z + 0.04, -4.9, -1.5, 'legno', smusso=0.005)
+    for y in (-4.9, -3.75, -2.62, -1.54): P.blocco(t, t + 0.45, 0, 2.55, y, y + 0.05, 'legnoScuro', smusso=0.005)
+    k = 0
+    for z in (0.39, 0.99, 1.59, 2.19):
+        for y in (-4.5, -4.05, -3.4, -2.95, -2.25, -1.85):
+            k += 1
+            if k % 7 == 0: continue
+            n = 2 + (k * 5) % 3 if z < 2 else 2
+            Q = K.Pezzo('_'); pila_panni(Q, 0, 0, 0, [COL[(k * 3 + j * (k % 2)) % 5] for j in range(min(n, 3))], 0.38, 0.36)
+            innesta(P, Q, Matrix.Translation((t + 0.23, y, z)))
+    metti(AR.panca(lun=1.3), 2.4, -3.75); metti(AR.lucerna(), dx, -3.6, -math.pi / 2, 2.2)
+    # il tramezzo di tavole e il fondaco, con le balle, il tavolo dei conti e il cassone
+    x = t
+    while x < 4.95:
+        P.blocco(x, min(x + 0.29, 5.0), 0, H0 - 0.33, CB_TRAMEZZO - 0.03, CB_TRAMEZZO + 0.03, 'legno', smusso=0.004); x += 0.3
+    P.blocco(5.0, 5.12, 0, H0 - 0.33, CB_TRAMEZZO - 0.06, CB_TRAMEZZO + 0.06, 'legnoScuro', smusso=0.008); P.blocco(5.0, dx, 2.4, 2.55, CB_TRAMEZZO - 0.06, CB_TRAMEZZO + 0.06, 'legnoScuro', smusso=0.008)
+    for x, y, z in ((3.2, -5.75, 0), (4.15, -5.75, 0), (3.65, -5.75, 0.5)): balla(P, x, y, z)
+    metti(AR.tavola(lun=1.4, larg=0.6, tovaglia=False), 1.45, -5.72); K.libro(P, 1.25, -5.72, 0.76); K.libro(P, 1.75, -5.68, 0.76, w=0.2, d=0.15)
+    metti(AR.lucerna(), t, -6.6, math.pi / 2, 1.9)
+    # la sala: la tavola, le panche, il cassone, un panno alla parete
+    z = CB_SALA
+    metti(AR.tavola(lun=2.4), 3.0, -3.3, 0, z); metti(AR.apparecchia(2.4, 0.8, 0.76, 4), 3.0, -3.3, 0, z)
+    for y in (-2.55, -4.05): metti(AR.panca(lun=2.1), 3.0, y, 0, z)
+    metti(AR.cassone(), dx - 0.32, -2.6, -math.pi / 2, z); metti(AR.drappo(larg=2.4, alto=1.8, colore='drappoBlu'), t + 0.02, -3.6, math.pi / 2, z + 0.7)
+    metti(AR.lucerna(), dx - 0.02, -4.6, -math.pi / 2, z + 1.8); metti(AR.brocche(), dx - 0.32, -2.6, math.pi / 2, z + 0.62)
+    # la camera: il letto grande, i cassoni, una panca
+    z = CB_CAMERA
+    metti(AR.letto(lun=2.1, larg=1.7), t + 1.1, -3.4, math.pi / 2, z)
+    metti(AR.cassone(lun=1.4), dx - 0.32, -3.0, -math.pi / 2, z); metti(AR.cassone(lun=1.2), dx - 0.32, -4.9, -math.pi / 2, z)
+    metti(AR.drappo(larg=1.7, alto=1.7), dx - 0.02, -3.0, -math.pi / 2, z + 0.9); metti(AR.panca(lun=1.6), t + 1.1, -4.9, 0, z)
+    metti(AR.lucerna(), t + 0.02, -5.4, math.pi / 2, z + 1.8)
+    # la cucina: il focolare sotto il foro del tetto, la legna, la botte, il saccone del garzone
+    z = CB_CUCINA; fcy = (fy0 + fy1) / 2
+    metti(AR.focolare(lato=1.1), 2.0, fcy, 0, z); metti(AR.tavola(lun=1.6, larg=0.6, tovaglia=False), dx - 0.36, -2.4, math.pi / 2, z)
+    metti(AR.brocche(), dx - 0.36, -2.4, math.pi / 2, z + 0.76); metti(AR.botte(in_piedi=True), dx - 0.42, -4.0, 0, z)
+    metti(AR.legna(lun=1.2), t + 0.42, -3.3, math.pi / 2, z)
+    P.blocco(2.6, 4.5, z, z + 0.16, -1.6, -0.75, 'tela', smusso=0.06); P.blocco(2.7, 3.9, z + 0.14, z + 0.2, -1.58, -0.77, 'drappoBlu', smusso=0.02)
+    ob = P.crea()
+    scala_uv(ob, 1.6)
+    return ob
+
+
+def casa_bottega_posa():
+    """Le stanze e gli ingombri della casa. «scale»: da dove si sale;
+    «arrivi»: dove si esce, in cima alla stessa rampa."""
+    W, D, t = CB['W'], CB['D'], CB['t']; dx, f = W - t, -D + t
+    px, pw, _ = CB_PORTA; a, b, c, d = CB_TAGLIO
+    dentro, buco, scala = [t + 0.05, dx - 0.05, f + 0.05, -t - 0.05], [a - 0.06, b, f, d + 0.06], [2.0, 5.0, f, d + 0.06]
+    return dict(epoca='1216', W=W, D=D, scale=[[1.2, -7.2]] * 3, arrivi=[[5.7, -7.6]] * 3,
+        piani=[dict(id='bottega-sala', y=CB_SALA, pavimento=[dentro], ostacoli=[buco, scala, [1.75, 4.25, -4.25, -2.35], [dx - 0.66, dx, -3.4, -1.8]]),
+               dict(id='bottega-camera', y=CB_CAMERA, pavimento=[dentro], ostacoli=[buco, scala, [t, t + 2.2, -4.3, -2.5], [dx - 0.66, dx, -5.55, -2.25], [t + 0.25, t + 1.95, -5.08, -4.7]]),
+               dict(id='bottega-cucina', y=CB_CUCINA, pavimento=[dentro], ostacoli=[buco, [1.4, 2.6, -5.8, -4.5], [dx - 0.7, dx, -4.45, -1.55], [t, t + 0.85, -4.0, -2.6], [2.5, 4.6, -1.7, -t]])],
+        pavimento=[[t + 0.1, dx - 0.1, f + 0.1, -t], [px - pw / 2 - 0.05, px + pw / 2 + 0.05, -t - 0.05, 0.5]],
+        ostacoli=[[t, t + 0.55, -5.0, -1.4], [1.6, 3.95, -3.95, -2.15], [t, 5.05, -6.05, CB_TRAMEZZO + 0.1], [1.9, 5.0, f, d + 0.1]])
+
+
 def esporta(ob, nome):
     os.makedirs(USCITA, exist_ok=True)
     bpy.ops.object.select_all(action='DESELECT')
@@ -1374,8 +1529,9 @@ def tavola(ob, nome, dist=None, alto=0.35, lato=0.5):
 
 
 COSTRUTTORI = {'amidei': amidei, 'amidei_interno': amidei_interno, 'marte': marte, 'ponte': ponte, 'chiesa': chiesa, 'porta': porta, 'battistero': battistero,
-               'santa_reparata': santa_reparata, 'campi': campi}
-POSA = {'amidei': lambda: dict({k: PAR['amidei'][k] for k in ('fronte', 'W', 'D')}, **amidei_posa()),
+               'santa_reparata': santa_reparata, 'campi': campi, 'casa_bottega': casa_bottega}
+POSA = {'casa_bottega': casa_bottega_posa,
+        'amidei': lambda: dict({k: PAR['amidei'][k] for k in ('fronte', 'W', 'D')}, **amidei_posa()),
         'campi': lambda: campi_posa(),
         'chiesa': lambda: dict(PAR['chiesa'], **chiesa_posa())}
 

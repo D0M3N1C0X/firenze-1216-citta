@@ -28,6 +28,7 @@ import { Cantiere } from '../src/mondo/cantiere.js';
 import { costruisciMonumenti } from '../src/mondo/monumenti.js';
 import { soloIndice } from '../src/mondo/modelli.js';
 import { SALITE } from '../src/mondo/salite.js';
+import { apriCasaBottega } from '../src/mondo/casa-bottega.js';
 import { trovaCammino } from '../src/mondo/cammino.js';
 import { STANZE } from '../src/dati/stanze.js';
 import { costruisciCampi } from '../src/mondo/campi.js';
@@ -63,6 +64,7 @@ costruisciMonumenti(cant, griglia);
 costruisciMura(cant, griglia);
 const RIQUADRO = [Math.min(...TRACCIATO.map(p => p[0])), Math.min(...TRACCIATO.map(p => p[1])), Math.max(...TRACCIATO.map(p => p[0])), Math.max(...TRACCIATO.map(p => p[1]))];
 const lotti = lottizza(griglia, strade.filter(s => !s.fuori), { dentro: dentroTracciato, riquadro: RIQUADRO, riempimento: 28000 });
+const casaBottega = apriCasaBottega(cant, griglia, lotti);
 const borghi = costruisciBorghi(cant, griglia, strade);
 // i banchi dei giorni di lavoro occupano la strada: la verifica li mette, così nessun punto di vista finisce sotto un banco
 const mestieri = costruisciMestieri(cant, griglia, lotti, strade);
@@ -134,13 +136,14 @@ for (const l of LUOGHI) {
 }
 
 // i piani alti (mondo/salite.js): ogni scala si prende a piedi, dalla strada fino in cima, e ogni stanza ha la sua scheda in due lingue
-if (!SALITE.length) errori.push('salite: la torre degli Amidei non ha i piani alti');
+for (const n of ['amidei', 'casa-bottega']) if (!SALITE.some(s => s.nome === n)) errori.push(`salite: «${n}» non ha i piani alti`);
+if (!casaBottega) errori.push('casa con bottega: su Calimala non c\'è il lotto del modello');
 for (const s of SALITE) {
   if (s.scale.length !== s.piani.length) errori.push(`salita ${s.nome}: ${s.scale.length} scale per ${s.piani.length} piani`);
   if (!griglia.percorribile(...s.scale[0]) || !aPiedi(...s.scale[0])) errori.push(`salita ${s.nome}: la prima scala non si raggiunge dalla strada`);
   s.piani.forEach((p, k) => {
-    for (const q of [s.scale[k], s.scale[k + 1]]) if (q && !p.griglia.percorribile(...q)) errori.push(`salita ${s.nome}, ${p.id}: non si sta in piedi accanto alla scala (${q.map(v => v.toFixed(1))})`);
-    if (s.scale[k + 1] && !trovaCammino(p.griglia, s.scale[k], s.scale[k + 1])) errori.push(`salita ${s.nome}, ${p.id}: non si va da una scala all'altra`);
+    for (const q of [s.arrivi[k], s.scale[k + 1]]) if (q && !p.griglia.percorribile(...q)) errori.push(`salita ${s.nome}, ${p.id}: non si sta in piedi accanto alla scala (${q.map(v => v.toFixed(1))})`);
+    if (s.scale[k + 1] && !trovaCammino(p.griglia, s.arrivi[k], s.scale[k + 1])) errori.push(`salita ${s.nome}, ${p.id}: non si va da una scala all'altra`);
     const st = STANZE[p.id];
     if (!st) errori.push(`salita ${s.nome}: la stanza ${p.id} non ha una scheda`);
     else if (!st.fonti.length || ['nome', 'testo', 'luogo', 'forma'].some(c => !st.en[c])) errori.push(`stanza ${p.id}: scheda incompleta`);

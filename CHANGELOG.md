@@ -9,6 +9,11 @@ The city is published continuously from `main`; this file starts in December 202
   trail; fewer passers-by, and detail only close by. High quality is unchanged.
 - Phones always open the lighter city, even from a link that asks for high quality (`?qualita=alta` or `media`); if the browser
   closed the page while it was opening, the next attempt starts light and says so.
+- People are now individuals seen up close: each has their own face, age, height, clothes and headgear (hoods, coifs, caps,
+  veils, straw hats), always the same at every visit. Wool, linen, wrinkles and stubble show from a few steps away.
+- They carry themselves differently: older people stoop and walk slowly, hands rest on a belt or behind the back, eyes blink
+  and look at whoever is speaking. In a conversation one person talks at a time. Skirts and aprons follow the legs when people
+  sit or bend. All of it is a hypothesis (`strumenti/kit/FONTI.md`, § 12).
 - For the classroom: a trail through the workshops, 20 or 50 minutes, with a whiteboard view (answer guides and sources on
   request), a student view, a link to share and printable sheets for students and teachers. In Italian and English.
 - Workshops at work on 10 February: weaver, spinner, dyer, baker, innkeeper, carpenter and masons join the cloth
@@ -24,6 +29,8 @@ The city is published continuously from `main`; this file starts in December 202
   tethered donkey or mule, barrels, firewood, hens, dogs, pigeons and pigs. Less mud at Easter; carts only on working days.
 - The Amidei tower can be climbed: from the storeroom by ladder to a bedchamber, a hall, the kitchen under the roof and the
   terrace over the city (button or G key). All of it is a hypothesis, marked as such, and every room has its card.
+- A house with a shop on via Calimala can be entered from the street: the shop and storeroom, then by the stair to a hall, a
+  bedchamber and the kitchen under the roof. An example, not a recorded house: all of it is marked as a hypothesis.
 - On phones the controls take one row; the others open with «More controls». Streets are easier to see towards evening.
 - The date on the opening card is in the page's language from the start.
 

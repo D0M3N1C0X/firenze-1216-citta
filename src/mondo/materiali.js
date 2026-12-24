@@ -304,6 +304,10 @@ export async function creaMateriali(qualita = 'alta', avanzamento = () => {}) {
     if (vecchio === 'muro' || vecchio === 'intonaco') { PIEDE.applica(MAT[nome]); MAT[nome].userData.piede = true; }
     else sfasaCopie(MAT[nome]);
   }
+  // l'intonaco dentro le case: l'intonaco di terra pulito, senza le macchie e le cadute di quello sulla strada
+  const parete = seconde.intonaco?.map.clone();
+  if (parete) parete.repeat.setScalar(1 / (fonti.intonacoTerra.dimensioni_mm[0] / 1000));
+  MAT.calce = new MeshStandardMaterial({ color: new Color(...(parete ? [1.35, 1.6, 2.1] : [0.72, 0.65, 0.53])), map: parete || null, roughness: 0.95, metalness: 0, vertexColors: true });
   // il porfido delle colonne del Battistero e il cotto del pavimento di Santa Reparata
   MAT.porfido = new MeshStandardMaterial({ color: 0x5b2226, roughness: 0.32, metalness: 0, vertexColors: true });
   MAT.cotto = materiale(tex.lastre || tex.conci, { color: new Color(0.95, 0.56, 0.42) });

@@ -124,6 +124,11 @@ export const OGGI_LUOGHI = {
     testo: 'Non c\'è più nulla: questo lato del Mercato Vecchio fu demolito con il resto tra il 1885 e il 1895. Oggi è piazza della Repubblica.',
     fonti: [MV]
   },
+  'casa-bottega': {
+    resta: 'no',
+    testo: 'Questa casa non è mai esistita: è un esempio, messo su una strada vera. Per vedere dentro una vera casa di mercanti si può visitare Palazzo Davanzati, in via Porta Rossa, costruito verso la metà del Trecento.',
+    fonti: ['visittuscany.com, «Il museo di Palazzo Davanzati a Firenze», consultato il 23 dicembre 2026']
+  },
   calimala: {
     resta: 'parte',
     testo: 'La strada c\'è ancora e si chiama ancora Calimala, ma le botteghe dei panni no. Le case intorno furono in gran parte rifatte con il risanamento di fine Ottocento [da verificare].',
