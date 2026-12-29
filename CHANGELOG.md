@@ -33,6 +33,9 @@ The city is published continuously from `main`; this file starts in December 202
   bedchamber and the kitchen under the roof. An example, not a recorded house: all of it is marked as a hypothesis.
 - On phones the controls take one row; the others open with «More controls». Streets are easier to see towards evening.
 - The date on the opening card is in the page's language from the start.
+- iPhone app: Capacitor 8.7.2 closes the known security advisories in the build tools and in the native shell (files outside
+  the app folder could be requested, pages in a frame could call native functions). The website is unchanged. The app check
+  now opens the app on a simulated iPhone, not only compiles it.
 
 ## 0.4.0 — 2026-12-21
 

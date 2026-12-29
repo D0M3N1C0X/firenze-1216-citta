@@ -12,7 +12,7 @@ Il 9 ottobre 2026 Domenico ha deciso di prepararla subito, come per Pompei, senz
 capacitor.config.json   nome, identificativo, cartella dei file
 scripts/app-www.mjs     copia dist/ in app/www/
 app/www/                (generata, non versionata) ciò che entra nel pacchetto
-app/ios/                il progetto Xcode, generato da Capacitor 8.5.2 e versionato
+app/ios/                il progetto Xcode, generato da Capacitor (8.7.2 dal 29 dicembre 2026) e versionato
 ```
 
 - **Identificativo:** `io.github.d0m3n1c0x.firenze1216`, costruito sul dominio GitHub Pages del progetto come quello di Pompei. Si può cambiare fino alla prima pubblicazione, poi non più: un identificativo nuovo è un'app nuova per l'App Store.
@@ -34,7 +34,7 @@ Il Mac di oggi (macOS 13, Intel) non installa l'Xcode che App Store Connect acce
 
 La compilazione e il caricamento avvengono quindi su un Mac di GitHub Actions, nel repository pubblico della città:
 
-- **App iOS** (`.github/workflows/app-ios.yml`) compila per il simulatore, senza firma. Parte da solo quando cambia il progetto Xcode, e si può lanciare a mano dalla scheda Actions.
+- **App iOS** (`.github/workflows/app-ios.yml`) compila per il simulatore, senza firma, poi apre l'app su un iPhone simulato e tiene due schermate. Parte da solo quando cambia il progetto Xcode, e si può lanciare a mano dalla scheda Actions.
 - **App su TestFlight** (`.github/workflows/app-testflight.yml`) firma e carica. Si lancia solo a mano.
 
 Il 9 ottobre 2026 il primo lancio di *App iOS* ha compilato l'app per il simulatore con Xcode 26.6, senza errori.
